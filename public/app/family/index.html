@@ -1125,6 +1125,15 @@
       <label>YouTube id or URL<input name="youtube_video_id" type="text" maxlength="80" autocomplete="off"></label>
       <button class="button" type="submit">Save family media</button>
     </form>
+    <form id="family-occasion-open-read-form" class="panel">
+      <h2>Read queued family occasions</h2>
+      <p>Owner only. Lists in-app notices for one household. The person, the date, and the notice stay hidden. Live email and live push stay off. Faith is not inferred and no payment is taken.</p>
+      <label>Household
+        <input name="family_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read queued occasions</button>
+      <p id="family-occasion-open-status" role="status"></p>
+    </form>
     <form id="family-occasion-recorded-read-form" class="panel">
       <h2>Read a stored occasion notice</h2>
       <p>Owner only. Reads the stored in-app birthday notice. The person, family, and notice stay hidden. Live email and push stay off. Faith is not inferred and no payment is taken.</p>

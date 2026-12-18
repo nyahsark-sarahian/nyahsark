@@ -990,6 +990,7 @@ import {createRosaryCoordinatedSession} from './rosary-coordinated-session-servi
 import {listLiveRosaryParticipation} from './rosary-coordinated-session-service.js';
 import {listFamilyPosts} from './family-forum-service.js';
 import {listFamilyMediaItems} from './family-media-service.js';
+import {listFamilyOccasionNotices} from './family-media-service.js';
 import {
   getPrivateRosaryPrayerSession,
   listPrivateRosaryPrayerSessions,
@@ -1435,6 +1436,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/media/item',
   '/api/app/family/occasions',
   '/api/app/family/occasions/recorded',
+  '/api/app/family/occasions/open',
   '/api/app/family/occasions/item',
   '/api/app/family/memorials',
   '/api/app/family/memorial',
@@ -2546,6 +2548,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/media/item',
   '/api/app/family/occasions',
   '/api/app/family/occasions/recorded',
+  '/api/app/family/occasions/open',
   '/api/app/family/occasions/item',
   '/api/app/family/memorials',
   '/api/app/family/memorial',
@@ -18418,6 +18421,48 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/family/occasions/item') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberFamilyOccasionNotice(env.DB, principal, url.searchParams.get('notice_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/occasions/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['family_id', 'occasion_kind', 'payment_executed', 'live_email_sent', 'faith_inferred']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, and inferred faith stay off');
+    }
+    const familyId = url.searchParams.get('family_id') || '';
+    if (url.searchParams.getAll('family_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) {
+      throw new HttpError(404, 'Not found');
+    }
+    const occasionKind = url.searchParams.get('occasion_kind');
+    if (url.searchParams.getAll('occasion_kind').length > 1) throw new HttpError(404, 'Not found');
+    if (occasionKind && !['BIRTHDAY', 'ANNIVERSARY'].includes(occasionKind)) {
+      throw new HttpError(400, 'Occasion kind is invalid');
+    }
+    const listed = await listFamilyOccasionNotices(env.DB, familyId, {subject: principal.subject, ownerSubject: principal.subject});
+    const items = listed.items
+      .filter((item) => !occasionKind || item.occasion_kind === occasionKind)
+      .map((item) => ({
+        occasion_kind: item.occasion_kind,
+        channel: item.channel,
+        status: item.status,
+        live_email_sent: false,
+        live_push_sent: false
+      }));
+    return publicJson({
+      items,
+      live_email_sent: false,
+      live_push_sent: false,
+      faith_inferred: false,
+      payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/occasions/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

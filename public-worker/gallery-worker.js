@@ -813,6 +813,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/media/item': ['GET'],
       '/api/app/family/occasions': ['GET', 'POST'],
       '/api/app/family/occasions/recorded': ['GET'],
+      '/api/app/family/occasions/open': ['GET'],
       '/api/app/family/occasions/item': ['GET'],
       '/api/app/family/memorials': ['GET'],
       '/api/app/family/memorial': ['GET'],
@@ -6379,6 +6380,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/occasions/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const occasionKind = params.get('occasion_kind');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('occasion_kind').length > 1) return null;
+    if (occasionKind && !['BIRTHDAY', 'ANNIVERSARY'].includes(occasionKind)) return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'occasion_kind')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (occasionKind) query.set('occasion_kind', occasionKind);
+    return `?${query}`;
   }
   if (url.pathname === '/api/app/family/occasions/recorded') {
     if (method !== 'GET') return null;

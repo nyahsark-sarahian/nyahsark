@@ -3387,6 +3387,28 @@ mediaForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-occasion-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-occasion-open-status');
+  button.disabled = true;
+  try {
+    const familyId = form.elements.namedItem('family_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/family/occasions/open?family_id=${encodeURIComponent(familyId)}&occasion_kind=BIRTHDAY`);
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.occasion_kind === 'BIRTHDAY' && item.channel === 'IN_APP' && item.live_email_sent === false && item.live_push_sent === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.live_email_sent === false && payload.payment_executed === false
+        ? 'Queued family occasions keep the person and the date hidden.'
+        : (payload?.error || 'Queued family occasions could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-occasion-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

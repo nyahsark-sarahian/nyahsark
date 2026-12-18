@@ -8571,6 +8571,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.intention_submitted || payload.native_apps_listed || payload.dispatch || payload.live_email) {
       throw new Error('Native app refused website MyWorks intentions.');
     }
+    if (payload.intention_submitted === '') {
+      throw new Error('Native app refused website MyWorks intentions.');
+    }
+    if (payload.native_apps_listed === '') {
+      throw new Error('Native app refused website MyWorks intentions.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website MyWorks intentions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website MyWorks intentions.');
+    }
+    const myworksIntentionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (myworksIntentionItems.some((item) => item?.intention_submitted || item?.native_apps_listed || item?.dispatch || item?.live_email)) {
+      throw new Error('Native app refused website MyWorks intentions.');
+    }
+    if (myworksIntentionItems.some((item) => item?.intention_submitted === '')) {
+      throw new Error('Native app refused website MyWorks intentions.');
+    }
+    if (myworksIntentionItems.some((item) => item?.native_apps_listed === '')) {
+      throw new Error('Native app refused website MyWorks intentions.');
+    }
+    if (myworksIntentionItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website MyWorks intentions.');
+    }
+    if (myworksIntentionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website MyWorks intentions.');
+    }
     return {route: 'website-myworks-intentions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-myworks-opportunities') {

@@ -762,6 +762,206 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded health alert is read after the alert POST', async () => {
+  const {env} = await fixture();
+  const alertTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_health_alerts`
+  ).first())?.n || 0);
+  const alertBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    kind: 'ISOLATION',
+    summary: 'Sandbox alert',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'halrt-boot-001', handle: 'halrt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'halrt-login-01', handle: 'halrt-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'halrt-pw-00001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const liveEmail = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-eml-0001', {live_email_sent: true})
+  });
+  assert.equal(liveEmail.response.status, 400);
+  assert.equal(await alertTotal(), 0);
+  const liveDeploy = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-dep-0001', {live_deploy_executed: true})
+  });
+  assert.equal(liveDeploy.response.status, 400);
+  assert.equal(await alertTotal(), 0);
+  const profiling = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-prf-0001', {religious_profiling: true})
+  });
+  assert.equal(profiling.response.status, 400);
+  assert.equal(await alertTotal(), 0);
+  const ranked = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-knd-0001', {kind: 'RANKED'})
+  });
+  assert.equal(ranked.response.status, 400);
+  assert.equal(await alertTotal(), 0);
+  const emptySummary = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-sum-0001', {summary: ' '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await alertTotal(), 0);
+  const hebrew = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-heb-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await alertTotal(), 0);
+  const yiddish = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-yid-0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await alertTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'halrt-buyer-01', handle: 'halrt-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'halrt-blogin01', handle: 'halrt-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'halrt-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: alertBody('halrt-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await alertTotal(), 0);
+  const access = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-acc-0001', {kind: 'ACCESS', summary: 'Sandbox access'})
+  });
+  assert.equal(access.response.status, 201);
+  assert.equal(access.payload.kind, 'ACCESS');
+  assert.equal(await alertTotal(), 1);
+  const accessRead = await call(env, '/api/app/ops-health/alerts/recorded?request_id=halrt-acc-0001', {
+    token: login.payload.token
+  });
+  assert.equal(accessRead.response.status, 404);
+  const accessCommand = await call(env, '/api/app/ops-health/alerts/command?request_id=halrt-acc-0001', {
+    token: login.payload.token
+  });
+  assert.equal(accessCommand.response.status, 404);
+  const created = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.kind, 'ISOLATION');
+  assert.equal(created.payload.live_email_sent, false);
+  assert.equal(created.payload.live_deploy_executed, false);
+  assert.equal(await alertTotal(), 2);
+  const replay = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await alertTotal(), 2);
+  const changedSummary = await call(env, '/api/app/ops-health/alerts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: alertBody('halrt-art-http1', {summary: 'Changed alert'})
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await alertTotal(), 2);
+  const buyerRead = await call(env, '/api/app/ops-health/alerts/recorded?request_id=halrt-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/ops-health/alerts/recorded?request_id=halrt-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/ops-health/alerts/recorded?request_id=halrt-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/ops-health/alerts/recorded?request_id=halrt-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.kind, 'ISOLATION');
+  assert.equal(read.payload.religious_profiling, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.live_deploy_executed, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('chalert-'), false);
+  assert.equal(hidden.includes('Sandbox alert'), false);
+  const command = await call(env, '/api/app/ops-health/alerts/command?request_id=halrt-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.kind, 'ISOLATION');
+  assert.equal(command.payload.live_email_sent, false);
+  assert.equal(command.payload.live_deploy_executed, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM commerce_privacy_health_commands WHERE request_id=? AND action='RECORD_ALERT'`
+  ).bind('halrt-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.kind, 'ISOLATION');
+  assert.equal(storedResult.summary, 'Sandbox alert');
+  assert.equal(storedResult.state, 'ready');
+  assert.equal(storedResult.live_email_sent, false);
+  assert.equal(storedResult.status, undefined);
+  assert.equal(storedResult.account_subject, undefined);
+  const storedAlert = await env.DB.prepare(
+    `SELECT kind, live_email_sent FROM commerce_health_alerts WHERE id=?`
+  ).bind(created.payload.alert_id).first();
+  assert.equal(storedAlert?.kind, 'ISOLATION');
+  assert.equal(Number(storedAlert?.live_email_sent), 0);
+});
+
 test('recorded health snapshot is read after the snapshot POST', async () => {
   const {env} = await fixture();
   const snapshotTotal = async () => Number((await env.DB.prepare(

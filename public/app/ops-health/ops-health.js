@@ -135,6 +135,29 @@ if (snapshotForm) {
   });
 }
 
+const alertRecordedForm = document.getElementById('ops-alert-recorded-read-form');
+if (alertRecordedForm) {
+  alertRecordedForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = alertRecordedForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const recordedRequestId = alertRecordedForm.elements.namedItem('request_id').value.trim();
+      const {response, payload} = await authorizedJson(`/api/app/ops-health/alerts/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+      if (!requireSession(response, payload)) return;
+      paintSurface(
+        document.getElementById('health-status'),
+        response.ok ? 'ready' : 'error',
+        response.ok
+          ? 'Stored alert read. The summary stays hidden. Live email stays off.'
+          : (payload?.error || 'The stored alert could not be read.')
+      );
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const alertCommandForm = document.getElementById('alert-command-read-form');
 if (alertCommandForm) {
   alertCommandForm.addEventListener('submit', async (event) => {

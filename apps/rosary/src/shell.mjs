@@ -254,6 +254,9 @@ function rejectMemorialClosed(row) {
   if (row?.currency_code && row.currency_code !== 'USD') {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }
+  if (row?.currency_code != null && row.currency_code !== 'USD') {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
   if (row?.cadence && row.cadence !== 'ONE_TIME') {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }

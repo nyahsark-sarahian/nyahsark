@@ -1635,6 +1635,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedParish.directory_status && listedParish?.directory_status && listedParish.directory_status !== selectedParish.directory_status) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
+        if (selectedParish.directory_status != null && listedParish?.directory_status != null && listedParish.directory_status !== selectedParish.directory_status) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         selectedSavedParish = selectedParish?.parish_id
           ? rejectParishWrite(await client.getSavedParish(selectedParish.parish_id))
           : savedParishes[0] || null;

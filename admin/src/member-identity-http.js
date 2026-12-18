@@ -1973,6 +1973,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/heritage-preservation/transition/command',
   '/api/app/heritage-preservation/inventories',
   '/api/app/heritage-preservation/inventories/command',
+  '/api/app/heritage-preservation/inventories/recorded',
   '/api/app/heritage-preservation/inventory',
   '/api/app/heritage-preservation/entries',
   '/api/app/heritage-preservation/entries/command',
@@ -2965,6 +2966,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/heritage-preservation/needs/recorded',
   '/api/app/heritage-preservation/transition/command',
   '/api/app/heritage-preservation/inventories/command',
+  '/api/app/heritage-preservation/inventories/recorded',
   '/api/app/heritage-preservation/entries/command',
   '/api/app/curial-drafting/matters/command',
   '/api/app/curial-drafting/drafts/command',
@@ -42273,6 +42275,67 @@ async function dispatchMember(request, env, url) {
       object_key: body.object_key, storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/inventories/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT r.status, r.faith_scope, r.snapshot_at
+       FROM heritage_inventory_runs r
+       JOIN catholic_heritage_commands k
+         ON k.action='OPEN_INVENTORY'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.run_id')=r.id
+        AND json_extract(k.result_json, '$.site_id')=r.site_id
+        AND json_extract(k.result_json, '$.run_label')=r.run_label
+        AND json_extract(k.result_json, '$.snapshot_at')=r.snapshot_at
+        AND json_extract(k.result_json, '$.rewritten')=0
+       WHERE r.status='OPEN'
+         AND r.rewritten=0
+         AND r.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || rows[0].status !== 'OPEN'
+      || rows[0].faith_scope !== 'CATHOLIC'
+      || !Number.isInteger(rows[0].snapshot_at)
+      || rows[0].snapshot_at <= 0
+    ) {
+      throw new HttpError(404, 'Inventory run not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'OPEN',
+      rewritten: false,
+      snapshot_at: rows[0].snapshot_at,
+      autonomous: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC',
+      payment_executed: false,
+      faith_inferred: false,
+      emergency_dispatch: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/heritage-preservation/inventories/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

@@ -762,6 +762,211 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded heritage inventory is read after the inventory POST', async () => {
+  const {env} = await fixture();
+  const runTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM heritage_inventory_runs`
+  ).first())?.n || 0);
+  const siteTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM heritage_sites`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hinv-boot-0001', handle: 'hinv-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hinv-login-001', handle: 'hinv-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hinv-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const missing = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-mis-00001', site_id: 'her-sit-absent0001', run_label: 'Sandbox inventory', snapshot_at: 1700000001}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await runTotal(), 0);
+  const hebrew = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-heb-00001', site_id: 'her-sit-absent0001', run_label: 'Sandbox inventory', snapshot_at: 1700000001, storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await runTotal(), 0);
+  const yiddish = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-yid-00001', site_id: 'her-sit-absent0001', run_label: 'Sandbox inventory', snapshot_at: 1700000001, storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await runTotal(), 0);
+  const photo = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-photo-001', site_id: 'her-sit-absent0001', run_label: 'Sandbox inventory', snapshot_at: 1700000001, photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await runTotal(), 0);
+  const autonomous = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-aut-00001', site_id: 'her-sit-absent0001', run_label: 'Sandbox inventory', snapshot_at: 1700000001, autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await runTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-buyer-001', handle: 'hinv-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hinv-blogin-001', handle: 'hinv-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hinv-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const site = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hinv-sit-00001',
+      public_slug: 'sandbox-site',
+      title: 'Sandbox heritage site',
+      site_type: 'Sandbox chapel',
+      provenance_summary: 'Sandbox provenance',
+      location_class: 'RESTRICTED',
+      restricted_location_note: 'Sandbox restricted note'
+    }
+  });
+  assert.equal(site.response.status, 201);
+  const badSnapshot = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-snp-00001', site_id: site.payload.site_id, run_label: 'Sandbox inventory', snapshot_at: 0}
+  });
+  assert.equal(badSnapshot.response.status, 400);
+  assert.equal(await runTotal(), 0);
+  const emptyLabel = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-lbl-00001', site_id: site.payload.site_id, run_label: ' ', snapshot_at: 1700000001}
+  });
+  assert.equal(emptyLabel.response.status, 400);
+  assert.equal(await runTotal(), 0);
+  const buyerPost = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {request_id: 'hinv-buyer-002', site_id: site.payload.site_id, run_label: 'Sandbox inventory', snapshot_at: 1700000001}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await runTotal(), 0);
+  const created = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-art-http1', site_id: site.payload.site_id, run_label: 'Sandbox inventory', snapshot_at: 1700000001}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'OPEN');
+  assert.equal(created.payload.rewritten, false);
+  assert.equal(created.payload.snapshot_at, 1700000001);
+  assert.equal(await runTotal(), 1);
+  assert.equal(await siteTotal(), 1);
+  const storedSite = await env.DB.prepare(
+    `SELECT status FROM heritage_sites WHERE id=?`
+  ).bind(site.payload.site_id).first();
+  assert.equal(storedSite?.status, 'DRAFT');
+  const replay = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-art-http1', site_id: site.payload.site_id, run_label: 'Sandbox inventory', snapshot_at: 1700000001}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await runTotal(), 1);
+  const changedLabel = await call(env, '/api/app/heritage-preservation/inventories', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hinv-art-http1', site_id: site.payload.site_id, run_label: 'Changed inventory', snapshot_at: 1700000001}
+  });
+  assert.equal(changedLabel.response.status, 409);
+  assert.equal(await runTotal(), 1);
+  const buyerRead = await call(env, '/api/app/heritage-preservation/inventories/recorded?request_id=hinv-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/heritage-preservation/inventories/recorded?request_id=hinv-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/heritage-preservation/inventories/recorded?request_id=hinv-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/heritage-preservation/inventories/recorded?request_id=hinv-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'OPEN');
+  assert.equal(read.payload.rewritten, false);
+  assert.equal(read.payload.snapshot_at, 1700000001);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('her-inv-'), false);
+  assert.equal(hidden.includes('her-sit-'), false);
+  assert.equal(hidden.includes('Sandbox inventory'), false);
+  assert.equal(hidden.includes('Sandbox heritage site'), false);
+  const command = await call(env, '/api/app/heritage-preservation/inventories/command?request_id=hinv-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'OPEN');
+  assert.equal(command.payload.rewritten, false);
+  assert.equal(command.payload.snapshot_at, 1700000001);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM catholic_heritage_commands WHERE request_id=? AND action='OPEN_INVENTORY'`
+  ).bind('hinv-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.site_id, site.payload.site_id);
+  assert.equal(storedResult.run_label, 'Sandbox inventory');
+  assert.equal(storedResult.snapshot_at, 1700000001);
+  assert.equal(storedResult.rewritten, false);
+  assert.equal(storedResult.status, 'OPEN');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedRun = await env.DB.prepare(
+    `SELECT status, rewritten, snapshot_at FROM heritage_inventory_runs WHERE id=?`
+  ).bind(created.payload.run_id).first();
+  assert.equal(storedRun?.status, 'OPEN');
+  assert.equal(storedRun?.rewritten, 0);
+  assert.equal(storedRun?.snapshot_at, 1700000001);
+});
+
 test('recorded preservation need is read after the need POST', async () => {
   const {env} = await fixture();
   const needTotal = async () => Number((await env.DB.prepare(

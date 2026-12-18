@@ -475,6 +475,27 @@ document.getElementById('transition-form')?.addEventListener('submit', async (ev
   }
 });
 
+document.getElementById('heritage-inventory-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/inventories/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('inventory-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored inventory read. The run label stays hidden. The run is not rewritten.'
+        : (payload?.error || 'The stored inventory could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('inventory-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

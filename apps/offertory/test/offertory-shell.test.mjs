@@ -69854,6 +69854,151 @@ test('Offertory named intent list keeps the gift when the donor subject is omitt
   assert.equal(reads, 1);
 });
 
+test('Offertory named intent list refuses an empty matched donor subject', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createNamedIntent() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          donor_reference: 'ref-aaaaaaaa',
+          donor_subject: '',
+          amount_cents: 2500,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false
+        };
+      },
+      async listIntents() {
+        return {
+          donor_subject: '',
+          items: [{
+            intent_id: 'intent-aaaaaaaa',
+            parish_id: 'parish-aaaaaaaa',
+            fund_id: 'fund-aaaaaaaa',
+            donor_reference: 'ref-aaaaaaaa',
+            donor_subject: 'donor-aaaaaaaa',
+            amount_cents: 2500,
+            status: 'INTENT_RECORDED',
+            visibility: 'NAMED',
+            display_status: 'PENDING',
+            faith_scope: 'CATHOLIC',
+            cadence: 'ONE_TIME',
+            currency_code: 'USD',
+            charged: false,
+            payment_attempted: false
+          }]
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'PENDING',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const saved = shell.submitNamedIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory named intent list keeps the gift when the matched donor subject is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createNamedIntent() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          donor_reference: 'ref-aaaaaaaa',
+          amount_cents: 2500,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false
+        };
+      },
+      async listIntents() {
+        return {
+          donor_subject: 'donor-aaaaaaaa',
+          items: [{
+            intent_id: 'intent-aaaaaaaa',
+            parish_id: 'parish-aaaaaaaa',
+            fund_id: 'fund-aaaaaaaa',
+            donor_reference: 'ref-aaaaaaaa',
+            donor_subject: 'donor-aaaaaaaa',
+            amount_cents: 2500,
+            status: 'INTENT_RECORDED',
+            visibility: 'NAMED',
+            display_status: 'PENDING',
+            faith_scope: 'CATHOLIC',
+            cadence: 'ONE_TIME',
+            currency_code: 'USD',
+            charged: false,
+            payment_attempted: false
+          }]
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          fund_id: 'fund-aaaaaaaa',
+          amount_cents: 2500,
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'PENDING',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false
+        };
+      }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  const done = await shell.submitNamedIntent();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Named uncharged intent recorded/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory named intent reload refuses a different parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

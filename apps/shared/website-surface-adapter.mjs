@@ -4350,6 +4350,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.listing_published || payload.live_payment_executed || payload.native_apps_listed || payload.hebrew_goods_invented) {
       throw new Error('Native app refused website marketplace listings.');
     }
+    if (payload.listing_published === '') {
+      throw new Error('Native app refused website marketplace listings.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website marketplace listings.');
+    }
+    if (payload.native_apps_listed === '') {
+      throw new Error('Native app refused website marketplace listings.');
+    }
+    if (payload.hebrew_goods_invented === '') {
+      throw new Error('Native app refused website marketplace listings.');
+    }
+    const marketplaceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (marketplaceItems.some((item) => item?.listing_published || item?.live_payment_executed || item?.native_apps_listed || item?.hebrew_goods_invented)) {
+      throw new Error('Native app refused website marketplace listings.');
+    }
+    if (marketplaceItems.some((item) => item?.listing_published === '')) {
+      throw new Error('Native app refused website marketplace listings.');
+    }
+    if (marketplaceItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website marketplace listings.');
+    }
+    if (marketplaceItems.some((item) => item?.native_apps_listed === '')) {
+      throw new Error('Native app refused website marketplace listings.');
+    }
+    if (marketplaceItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused website marketplace listings.');
+    }
     return {route: 'website-marketplace', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-invitations') {

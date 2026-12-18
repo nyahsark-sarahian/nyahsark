@@ -4989,6 +4989,75 @@ for (const [key, label] of financialIntegrityFlags) {
   });
 }
 
+function marketplaceListingRow(overrides = {}, omit = []) {
+  const row = {
+    listing_id: 'marketplace-aaaaaaaa',
+    listing_published: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function marketplaceListingPayload(overrides = {}, omit = [], item = marketplaceListingRow()) {
+  const row = {
+    items: item ? [item] : [],
+    listing_published: false,
+    live_payment_executed: false,
+    native_apps_listed: false,
+    hebrew_goods_invented: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function marketplaceListingCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectMarketplaceListings() { return payload; }
+    }
+  });
+  return shell.openMarketplaceListings();
+}
+
+const marketplaceListingFlags = [
+  ['listing_published', 'listing'],
+  ['live_payment_executed', 'payment'],
+  ['native_apps_listed', 'apps'],
+  ['hebrew_goods_invented', 'goods']
+];
+
+for (const [key, label] of marketplaceListingFlags) {
+  test(`Rosary marketplace listings refuse an empty ${label} flag`, async () => {
+    const done = await marketplaceListingCase(marketplaceListingPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website marketplace listings/i);
+  });
+  test(`Rosary marketplace listings keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await marketplaceListingCase(marketplaceListingPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Marketplace listings stay on the website Worker/i);
+  });
+  test(`Rosary marketplace listings refuse an empty ${label} flag on a listing row`, async () => {
+    const done = await marketplaceListingCase(marketplaceListingPayload({}, [], marketplaceListingRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website marketplace listings/i);
+  });
+  test(`Rosary marketplace listings keep the overlay when a listing row ${label} flag is omitted`, async () => {
+    const done = await marketplaceListingCase(marketplaceListingPayload({}, [], marketplaceListingRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Marketplace listings stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

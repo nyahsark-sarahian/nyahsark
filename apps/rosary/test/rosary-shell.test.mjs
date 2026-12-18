@@ -9516,6 +9516,69 @@ for (const [key, label] of vocationPathFlags) {
   });
 }
 
+function adorationOfferRow(overrides = {}, omit = []) {
+  const row = {
+    offer_id: 'offer-aaaaaaaa',
+    offer_accepted: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function adorationOfferPayload(overrides = {}, omit = [], item = adorationOfferRow()) {
+  const row = {
+    items: item ? [item] : [],
+    offer_accepted: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function adorationOfferCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAdorationOffers() { return payload; }
+    }
+  });
+  return shell.openAdorationOffers();
+}
+
+const adorationOfferFlags = [
+  ['offer_accepted', 'offer'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of adorationOfferFlags) {
+  test(`Rosary adoration offers refuses an empty ${label} flag`, async () => {
+    const done = await adorationOfferCase(adorationOfferPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website adoration offers/i);
+  });
+  test(`Rosary adoration offers keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await adorationOfferCase(adorationOfferPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Adoration offers stay on the website Worker/i);
+  });
+  test(`Rosary adoration offers refuses an empty ${label} flag on an offer row`, async () => {
+    const done = await adorationOfferCase(adorationOfferPayload({}, [], adorationOfferRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website adoration offers/i);
+  });
+  test(`Rosary adoration offers keeps the overlay when an offer row ${label} flag is omitted`, async () => {
+    const done = await adorationOfferCase(adorationOfferPayload({}, [], adorationOfferRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Adoration offers stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

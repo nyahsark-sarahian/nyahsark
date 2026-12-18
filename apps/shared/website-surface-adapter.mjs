@@ -6069,6 +6069,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.offer_accepted || payload.live_email) {
       throw new Error('Native app refused website adoration offers.');
     }
+    if (payload.offer_accepted === '') {
+      throw new Error('Native app refused website adoration offers.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website adoration offers.');
+    }
+    const adorationOfferItems = Array.isArray(payload.items) ? payload.items : [];
+    if (adorationOfferItems.some((item) => item?.offer_accepted || item?.live_email)) {
+      throw new Error('Native app refused website adoration offers.');
+    }
+    if (adorationOfferItems.some((item) => item?.offer_accepted === '')) {
+      throw new Error('Native app refused website adoration offers.');
+    }
+    if (adorationOfferItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website adoration offers.');
+    }
     return {route: 'website-adoration-offers', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-adoration-reminders') {

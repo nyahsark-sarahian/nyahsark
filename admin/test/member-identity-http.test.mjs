@@ -974,6 +974,191 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded artisan profile is read after the profile POST', async () => {
+  const {env} = await fixture();
+  const profileTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_participants`
+  ).first())?.n || 0);
+  const profileBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    display_name: 'Sandbox artisan',
+    preferred_language: 'en',
+    communication_preference: 'email',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'aprf-boot-001', handle: 'aprf-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'aprf-login-01', handle: 'aprf-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aprf-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const query = await call(env, '/api/app/artisan/profile?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: profileBody('aprf-qry-0001')
+  });
+  assert.equal(query.response.status, 404);
+  assert.equal(await profileTotal(), 0);
+  const shortRequest = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: profileBody('short')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await profileTotal(), 0);
+  const emptyName = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: profileBody('aprf-nam-0001', {display_name: '   '})
+  });
+  assert.equal(emptyName.response.status, 400);
+  assert.equal(await profileTotal(), 0);
+  const badLanguage = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: profileBody('aprf-lng-0001', {preferred_language: 'english'})
+  });
+  assert.equal(badLanguage.response.status, 400);
+  assert.equal(await profileTotal(), 0);
+  const badPreference = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: profileBody('aprf-com-0001', {communication_preference: 'mail'})
+  });
+  assert.equal(badPreference.response.status, 400);
+  assert.equal(await profileTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'aprf-buyer-01', handle: 'aprf-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'aprf-blogin01', handle: 'aprf-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'aprf-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: profileBody('aprf-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await profileTotal(), 0);
+  const created = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: profileBody('aprf-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.privacy_level, 'PRIVATE');
+  assert.equal(created.payload.communication_preference, 'email');
+  assert.equal(created.payload.preferred_language, 'en');
+  assert.equal(created.payload.content_version, 1);
+  assert.equal(await profileTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: profileBody('aprf-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await profileTotal(), 1);
+  const changedName = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: profileBody('aprf-art-http1', {display_name: 'Changed artisan'})
+  });
+  assert.equal(changedName.response.status, 409);
+  assert.equal(await profileTotal(), 1);
+  const second = await call(env, '/api/app/artisan/profile', {
+    method: 'POST',
+    token: login.payload.token,
+    body: profileBody('aprf-art-http2')
+  });
+  assert.equal(second.response.status, 409);
+  assert.equal(await profileTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/profile/recorded?request_id=aprf-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/profile/recorded?request_id=aprf-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/profile/recorded?request_id=aprf-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/artisan/profile/recorded?request_id=aprf-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.privacy_level, 'PRIVATE');
+  assert.equal(read.payload.communication_preference, 'email');
+  assert.equal(read.payload.preferred_language, 'en');
+  assert.equal(read.payload.content_version, 1);
+  assert.equal(read.payload.identity_verification_enabled, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('artisan-person-'), false);
+  assert.equal(hidden.includes('Sandbox artisan'), false);
+  const command = await call(env, '/api/app/artisan/profile?request_id=aprf-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.privacy_level, 'PRIVATE');
+  assert.equal(command.payload.communication_preference, 'email');
+  assert.equal(command.payload.preferred_language, 'en');
+  assert.equal(command.payload.content_version, 1);
+  const stored = await env.DB.prepare(
+    `SELECT result_json, expected_content_version, expected_content_hash FROM artisan_participant_commands WHERE request_id=?`
+  ).bind('aprf-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(stored.expected_content_version, null);
+  assert.equal(stored.expected_content_hash, null);
+  assert.equal(storedResult.privacy_level, 'PRIVATE');
+  assert.equal(storedResult.display_name, 'Sandbox artisan');
+  assert.equal(storedResult.preferred_language, 'en');
+  assert.equal(storedResult.communication_preference, 'email');
+  assert.equal(storedResult.content_version, 1);
+  const storedProfile = await env.DB.prepare(
+    `SELECT privacy_level, display_name, preferred_language, communication_preference, content_version
+     FROM artisan_participants WHERE id=?`
+  ).bind(created.payload.participant_id).first();
+  assert.equal(storedProfile?.privacy_level, 'PRIVATE');
+  assert.equal(storedProfile?.display_name, 'Sandbox artisan');
+  assert.equal(storedProfile?.preferred_language, 'en');
+  assert.equal(storedProfile?.communication_preference, 'email');
+  assert.equal(Number(storedProfile?.content_version), 1);
+});
+
 test('recorded benefits resource is read after the benefits POST', async () => {
   const {env} = await fixture();
   const resourceTotal = async () => Number((await env.DB.prepare(

@@ -42,6 +42,14 @@
       </label>
       <button class="button" type="submit">Read profile command</button>
     </form>
+    <form id="artisan-profile-recorded-read-form" class="panel">
+      <h2>Read a recorded artisan profile</h2>
+      <p>Owner only. Reads a sandbox profile that was already saved. The participant and display name stay hidden. Identity verification stays disabled. Faith is not inferred and no payment runs. The private profile stays in place.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read recorded profile</button>
+    </form>
     <form id="profile-form" class="panel" hidden>
       <h2>Create private profile</h2>
       <p>Sandbox profile only. Identity verification stays disabled. This is not a public roster. Faith is never inferred.</p>

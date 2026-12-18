@@ -1443,6 +1443,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/schedules/changes/recorded',
   '/api/app/artisan/schedules/change',
   '/api/app/artisan/profile',
+  '/api/app/artisan/profile/recorded',
   '/api/app/artisan/assessments',
   '/api/app/artisan/assessments/recorded',
   '/api/app/artisan/assessment',
@@ -2653,6 +2654,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/schedules/changes/command',
   '/api/app/artisan/schedules/changes/recorded',
   '/api/app/artisan/profile',
+  '/api/app/artisan/profile/recorded',
   '/api/app/artisan/assessments',
   '/api/app/artisan/assessments/recorded',
   '/api/app/artisan/assessments/submit/command',
@@ -21883,6 +21885,60 @@ async function dispatchMember(request, env, url) {
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/schedules/change') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);
     return publicJson(await getMemberArtisanScheduleChange(env.DB, principal, url.searchParams.get('change_id')));
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/profile/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id');
+    if (url.searchParams.getAll('request_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const row = await env.DB.prepare(
+      `SELECT p.privacy_level, p.communication_preference, p.preferred_language, p.content_version
+       FROM artisan_participants p
+       JOIN artisan_participant_commands k ON k.request_id=? AND k.participant_id=p.id
+        AND k.expected_content_version IS NULL
+        AND k.expected_content_hash IS NULL
+        AND json_extract(k.result_json,'$.participant_id')=p.id
+        AND json_extract(k.result_json,'$.display_name')=p.display_name
+        AND json_extract(k.result_json,'$.preferred_language')=p.preferred_language
+        AND json_extract(k.result_json,'$.communication_preference')=p.communication_preference
+        AND json_extract(k.result_json,'$.privacy_level')=p.privacy_level
+        AND json_extract(k.result_json,'$.content_version')=p.content_version
+        AND json_extract(k.result_json,'$.content_hash')=p.content_hash
+       WHERE p.privacy_level='PRIVATE'
+        AND p.content_version=1
+        AND p.communication_preference IN ('email','phone','assisted')
+        AND length(p.display_name)>=1
+        AND length(p.preferred_language)>=2`
+    ).bind(requestId).first();
+    if (!row) throw new HttpError(404, 'Artisan profile not found');
+    return publicJson({
+      privacy_level: 'PRIVATE',
+      communication_preference: row.communication_preference,
+      preferred_language: row.preferred_language,
+      content_version: 1,
+      identity_verification_enabled: false,
+      faith_inferred: false,
+      photo_attached: false,
+      live_email_sent: false,
+      payment_executed: false,
+      catalog_published: false,
+      faith_scope: 'CATHOLIC'
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/profile') {
     if (url.searchParams.has('request_id')) {

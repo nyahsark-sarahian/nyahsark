@@ -286,6 +286,36 @@ export async function exportCatholicStaffOrders(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listStaffOrderAudits(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Staff orders are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,order_ref,action,from_fulfillment,to_fulfillment,note,staff_role,actor_subject
+     FROM commerce_staff_order_audit
+     WHERE actor_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    live_email_sent: false,
+    live_refund_executed: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      audit_id: row.id,
+      order_ref: row.order_ref,
+      status: row.action,
+      from_fulfillment: row.from_fulfillment,
+      to_fulfillment: row.to_fulfillment,
+      note: row.note,
+      staff_role: row.staff_role,
+      actor_subject: row.actor_subject,
+      live_email_sent: false,
+      live_refund_executed: false
+    }))
+  };
+}
+
 export async function listCatholicStaffOrderAudit(database, orderRef, actor) {
   if (!database?.prepare) throw new HttpError(503, 'Staff orders are temporarily unavailable');
   requireOwner(actor);

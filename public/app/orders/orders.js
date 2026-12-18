@@ -3743,6 +3743,27 @@ document.getElementById('staff-export-command-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('staff-audit-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const auditStatus = document.getElementById('staff-audit-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/orders/staff/audit/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (auditStatus) {
+      auditStatus.textContent = response.ok
+        ? 'Stored staff exports listed. The note stays hidden. No email was sent.'
+        : (payload?.error || 'Stored staff exports could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('staff-export-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -670,6 +670,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /staff-export-command-read-form/);
   assert.match(orders, /\/api\/app\/orders\/staff\/export\/command\?request_id=/);
   assert.match(orders, /The order list stays off this read/);
+  assert.match(orders, /staff-audit-open-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/staff\/audit\/open/);
   assert.match(orders, /staff-export-form/);
   assert.match(orders, /order-snapshot-form/);
   assert.match(orders, /order-snapshot-open-read-form/);
@@ -14352,6 +14354,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const staffAuditOpen = await proxyPublicRequest(request('/api/app/orders/staff/audit/open?status=EXPORT_STAFF_ORDERS'), env);
+  assert.equal(staffAuditOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/staff/audit/open');
+  assert.equal(new URL(observed.url).search, '?status=EXPORT_STAFF_ORDERS');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/staff/audit/open?foo=1'), env)).status, 404);
   const exportAuditRecord = await proxyPublicRequest(
     request('/api/app/orders/staff/export/recorded?request_id=stf-exp-http-0001', {headers}),
     env

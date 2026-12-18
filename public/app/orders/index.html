@@ -1524,6 +1524,19 @@
       <p>Owner only. This marks an in-app Catholic order list. It does not email a file, show a price, or move money.</p>
       <button class="button" type="submit">Record export</button>
     </form>
+    <form id="staff-audit-open-read-form" class="panel">
+      <h2>List visible staff exports</h2>
+      <p>Owner only. Lists staff export records for this account. The note stays hidden. No email is sent and no refund is taken.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored record</option>
+          <option value="EXPORT_STAFF_ORDERS">Export</option>
+          <option value="UPDATE_FULFILLMENT">Fulfillment change</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List staff exports</button>
+      <p id="staff-audit-open-status" role="status"></p>
+    </form>
     <form id="staff-export-recorded-read-form" class="panel">
       <h2>Read a stored staff export audit</h2>
       <p>Owner only. Reads the stored Catholic staff export audit for a sandbox request. The order list stays hidden. No email is sent and no refund is taken.</p>

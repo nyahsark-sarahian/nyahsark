@@ -602,6 +602,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/staff': ['GET'],
       '/api/app/orders/staff/item': ['GET'],
       '/api/app/orders/staff/audit': ['GET'],
+      '/api/app/orders/staff/audit/open': ['GET'],
       '/api/app/orders/staff/fulfillment': ['POST'],
       '/api/app/orders/staff/fulfillment/command': ['GET'],
       '/api/app/orders/staff/fulfillment/recorded': ['GET'],
@@ -9650,6 +9651,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
   }
   if (url.pathname === '/api/app/orders/staff' || url.pathname === '/api/app/orders/staff/fulfillment' || url.pathname === '/api/app/orders/staff/export') {
     return [...params].length === 0 ? '' : null;
+  }
+  if (url.pathname === '/api/app/orders/staff/audit/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['EXPORT_STAFF_ORDERS', 'UPDATE_FULFILLMENT'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/orders/staff/item' || url.pathname === '/api/app/orders/staff/audit') {
     const orderRef = params.get('order_ref');

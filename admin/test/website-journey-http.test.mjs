@@ -72,6 +72,7 @@ import {
 import {queueOrderConfirmation} from '../src/storefront-order-support-service.js';
 import {addSupportCaseMessage, openSupportCase} from '../src/storefront-order-support-service.js';
 import {requestOrderRefund} from '../src/storefront-order-support-service.js';
+import {exportCatholicStaffOrders} from '../src/storefront-staff-order-admin-service.js';
 import {quoteCatholicConfiguration, seedCatholicSharedSku} from '../src/storefront-cart-control-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
@@ -58585,4 +58586,76 @@ test('recorded refund request is listed after the request', async () => {
   assert.equal((await call(env, '/api/app/orders/refunds/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/orders/refunds/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/refunds/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded staff export is listed after the export', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'audit-buyer', role: 'BUYER', prefix: 'audit-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const auditTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_staff_order_audit'
+  ).first())?.n || 0);
+  assert.equal(await auditTotal(), 0);
+  const empty = await call(env, '/api/app/orders/staff/audit/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal(empty.payload.live_refund_executed, false);
+  assert.equal((await call(env, '/api/app/orders/staff/audit/open', {token: buyer.token})).response.status, 403);
+  const created = await exportCatholicStaffOrders(env.DB, {
+    requestId: 'staff-audit-open1',
+    staffRole: 'OWNER'
+  }, ownerActor);
+  await exportCatholicStaffOrders(env.DB, {
+    requestId: 'staff-audit-buyer1',
+    staffRole: 'OWNER'
+  }, buyerActor);
+  assert.equal(created.live_email_sent, false);
+  assert.equal(created.live_refund_executed, false);
+  assert.equal(created.item_count, 0);
+  assert.equal(await auditTotal(), 2);
+  const open = await call(env, '/api/app/orders/staff/audit/open?status=EXPORT_STAFF_ORDERS', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'EXPORT_STAFF_ORDERS');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].live_refund_executed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.live_refund_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes('Staff JSON'), false);
+  assert.equal(hidden.includes('Live email no'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('staffaud-'), false);
+  assert.equal(hidden.includes('OWNER'), false);
+  const stored = await env.DB.prepare(
+    'SELECT action, note, staff_role, actor_subject, order_ref, live_email_sent, live_refund_executed FROM commerce_staff_order_audit WHERE actor_subject=?'
+  ).bind(ownerSubject).first();
+  assert.equal(stored.action, 'EXPORT_STAFF_ORDERS');
+  assert.equal(String(stored.note).includes('Staff JSON'), true);
+  assert.equal(stored.staff_role, 'OWNER');
+  assert.equal(stored.actor_subject, ownerSubject);
+  assert.equal(stored.order_ref, null);
+  assert.equal(Number(stored.live_email_sent), 0);
+  assert.equal(Number(stored.live_refund_executed), 0);
+  const fulfillment = await call(env, '/api/app/orders/staff/audit/open?status=UPDATE_FULFILLMENT', {token: ownerToken});
+  assert.equal(fulfillment.response.status, 200);
+  assert.equal(fulfillment.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/orders/staff/audit/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/audit/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/staff/audit/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/staff/audit/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

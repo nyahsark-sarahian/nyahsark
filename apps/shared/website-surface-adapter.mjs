@@ -6922,6 +6922,46 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.protection_published || payload.kyc_executed || payload.live_payment_executed || payload.native_apps_listed || payload.hebrew_goods_invented || payload.live_email) {
       throw new Error('Native app refused website contractor protections.');
     }
+    if (payload.protection_published === '') {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (payload.kyc_executed === '') {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (payload.native_apps_listed === '') {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (payload.hebrew_goods_invented === '') {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    const contractorProtectionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (contractorProtectionItems.some((item) => item?.protection_published || item?.kyc_executed || item?.live_payment_executed || item?.native_apps_listed || item?.hebrew_goods_invented || item?.live_email)) {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (contractorProtectionItems.some((item) => item?.protection_published === '')) {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (contractorProtectionItems.some((item) => item?.kyc_executed === '')) {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (contractorProtectionItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (contractorProtectionItems.some((item) => item?.native_apps_listed === '')) {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (contractorProtectionItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused website contractor protections.');
+    }
+    if (contractorProtectionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website contractor protections.');
+    }
     return {route: 'website-contractor-protections', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-crisis-tasks') {

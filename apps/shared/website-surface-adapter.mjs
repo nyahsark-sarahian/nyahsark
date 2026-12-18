@@ -6567,6 +6567,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.task_sent || payload.live_email) {
       throw new Error('Native app refused website clergy tasks.');
     }
+    if (payload.task_sent === '') {
+      throw new Error('Native app refused website clergy tasks.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website clergy tasks.');
+    }
+    const clergyTaskItems = Array.isArray(payload.items) ? payload.items : [];
+    if (clergyTaskItems.some((item) => item?.task_sent || item?.live_email)) {
+      throw new Error('Native app refused website clergy tasks.');
+    }
+    if (clergyTaskItems.some((item) => item?.task_sent === '')) {
+      throw new Error('Native app refused website clergy tasks.');
+    }
+    if (clergyTaskItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website clergy tasks.');
+    }
     return {route: 'website-clergy-tasks', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-contractor-availability') {

@@ -10896,6 +10896,81 @@ test('Rosary canon law sources keeps the overlay when the closed flags are false
   assert.match(done.status, /Canon law sources stay on the website Worker/i);
 });
 
+function clergyTaskRow(overrides = {}, omit = []) {
+  const row = {
+    task_id: 'task-aaaaaaaa',
+    task_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function clergyTaskPayload(overrides = {}, omit = [], item = clergyTaskRow()) {
+  const row = {
+    items: item ? [item] : [],
+    task_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function clergyTaskCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectClergyTasks() { return payload; }
+    }
+  });
+  return shell.openClergyTasks();
+}
+
+const clergyTaskFlags = [
+  ['task_sent', 'task'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of clergyTaskFlags) {
+  test(`Rosary clergy tasks refuses an empty ${label} flag`, async () => {
+    const done = await clergyTaskCase(clergyTaskPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website clergy tasks/i);
+  });
+  test(`Rosary clergy tasks keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await clergyTaskCase(clergyTaskPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Clergy tasks stay on the website Worker/i);
+  });
+  test(`Rosary clergy tasks refuses an empty ${label} flag on a task row`, async () => {
+    const done = await clergyTaskCase(clergyTaskPayload({}, [], clergyTaskRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website clergy tasks/i);
+  });
+  test(`Rosary clergy tasks keeps the overlay when a task row ${label} flag is omitted`, async () => {
+    const done = await clergyTaskCase(clergyTaskPayload({}, [], clergyTaskRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Clergy tasks stay on the website Worker/i);
+  });
+}
+
+test('Rosary clergy tasks keeps the overlay when the closed flags are false', async () => {
+  const done = await clergyTaskCase(clergyTaskPayload({
+    task_sent: false,
+    live_email: false
+  }, [], clergyTaskRow({
+    task_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Clergy tasks stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

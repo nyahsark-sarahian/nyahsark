@@ -106467,3 +106467,75 @@ test('Offertory statement keeps the record when the closed receipt flags stay fa
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Not a payment receipt/i);
 });
+
+async function intentListCase(method, item) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async listIntents() {
+        return {items: item == null ? [] : [item]};
+      }
+    }
+  });
+  return shell[method]();
+}
+
+test('Offertory intents refuse an empty charge flag', async () => {
+  const done = await intentListCase('openIntents', {charged: '', payment_attempted: false});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'intents');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory intents keep the list when the charge flag is omitted', async () => {
+  const done = await intentListCase('openIntents', {payment_attempted: false});
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'intents');
+  assert.match(done.status, /Named uncharged intents/i);
+});
+
+test('Offertory intents refuse an empty payment flag', async () => {
+  const done = await intentListCase('openIntents', {charged: false, payment_attempted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory intents keep the list when the payment flag is omitted', async () => {
+  const done = await intentListCase('openIntents', {charged: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Named uncharged intents/i);
+});
+
+test('Offertory history refuses an empty charge flag', async () => {
+  const done = await intentListCase('openHistory', {charged: '', payment_attempted: false});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'history');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory history keeps the list when the charge flag is omitted', async () => {
+  const done = await intentListCase('openHistory', {payment_attempted: false});
+  assert.equal(done.phase, 'success');
+  assert.equal(done.route, 'history');
+  assert.match(done.status, /Giving history/i);
+});
+
+test('Offertory history refuses an empty payment flag', async () => {
+  const done = await intentListCase('openHistory', {charged: false, payment_attempted: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory history keeps the list when the payment flag is omitted', async () => {
+  const done = await intentListCase('openHistory', {charged: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Giving history/i);
+});
+
+test('Offertory intents keep the list when the closed charge flags are false', async () => {
+  const done = await intentListCase('openIntents', {charged: false, payment_attempted: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Named uncharged intents/i);
+});

@@ -3567,6 +3567,12 @@ export function createOffertoryShell({client, session} = {}) {
         if (intents.some((item) => item.charged || item.payment_attempted)) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (intents.some((item) => item?.charged === '')) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (intents.some((item) => item?.payment_attempted === '')) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         route = 'intents';
         phase = intents.length ? 'success' : 'empty';
         status = intents.length
@@ -3580,6 +3586,12 @@ export function createOffertoryShell({client, session} = {}) {
         const listed = await client.listIntents();
         intents = Array.isArray(listed.items) ? listed.items : [];
         if (intents.some((item) => item.charged || item.payment_attempted)) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (intents.some((item) => item?.charged === '')) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
+        if (intents.some((item) => item?.payment_attempted === '')) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
         if (confirmation?.donor_reference) {

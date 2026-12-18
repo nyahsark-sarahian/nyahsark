@@ -10,6 +10,7 @@ import {issueFamilyTvMediaGrant} from '../src/familyties-tv-media-service.js';
 import {createMyWorksMercyOpportunity, createMyWorksVolunteerSignup} from '../src/myworks-mercy-opportunity-service.js';
 import {publishMyWorksOpportunityPublic} from '../src/myworks-opportunity-public-service.js';
 import {reviewMyWorksVolunteerEligibility} from '../src/myworks-volunteer-review-service.js';
+import {previewMyWorksCharityGift} from '../src/myworks-volunteer-review-service.js';
 import {createFamilyPerson} from '../src/family-people-service.js';
 import {createFamilyRelationship} from '../src/family-people-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
@@ -56698,4 +56699,96 @@ test('recorded volunteer review is listed after the review', async () => {
   assert.equal((await call(env, '/api/app/myworks/volunteer-reviews/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/myworks/volunteer-reviews/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/myworks/volunteer-reviews/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded charity gift preview is listed after the preview', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'gift-buyer', role: 'BUYER', prefix: 'gift-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const previewTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM myworks_charity_gift_previews'
+  ).first())?.n || 0);
+  assert.equal(await previewTotal(), 0);
+  const empty = await call(env, '/api/app/myworks/charity-gifts/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_payment_executed, false);
+  assert.equal(empty.payload.affects_volunteer_eligibility, false);
+  assert.equal(empty.payload.confirmed, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/myworks/charity-gifts/open', {token: buyer.token})).response.status, 403);
+  const opportunity = await createMyWorksMercyOpportunity(env.DB, {
+    requestId: 'gift-open-opp1',
+    publicSlug: 'gift-open-shelf',
+    workCategory: 'CORPORAL',
+    title: 'Open gift shelf',
+    summary: 'Parish meal packing',
+    capacity: 10
+  }, ownerActor);
+  const created = await previewMyWorksCharityGift(env.DB, {
+    requestId: 'gift-open-http1',
+    opportunityId: opportunity.opportunity_id,
+    amountMinor: 2500,
+    currency: 'USD'
+  }, ownerActor);
+  const buyerPreview = await previewMyWorksCharityGift(env.DB, {
+    requestId: 'gift-open-buyer1',
+    opportunityId: opportunity.opportunity_id,
+    amountMinor: 1800,
+    currency: 'USD'
+  }, buyerActor);
+  assert.equal(created.status, 'PREVIEW');
+  assert.equal(created.live_payment_executed, false);
+  assert.equal(created.affects_volunteer_eligibility, false);
+  assert.equal(created.confirmed, false);
+  assert.equal(created.amount_minor, 2500);
+  assert.equal(await previewTotal(), 2);
+  const open = await call(env, '/api/app/myworks/charity-gifts/open?status=PREVIEW', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'PREVIEW');
+  assert.equal(open.payload.items[0].live_payment_executed, false);
+  assert.equal(open.payload.items[0].affects_volunteer_eligibility, false);
+  assert.equal(open.payload.items[0].confirmed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.live_payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.preview_id), false);
+  assert.equal(hidden.includes(buyerPreview.preview_id), false);
+  assert.equal(hidden.includes(opportunity.opportunity_id), false);
+  assert.equal(hidden.includes('myworks-gift-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('2500'), false);
+  assert.equal(hidden.includes('1800'), false);
+  assert.equal(hidden.includes('USD'), false);
+  assert.equal(hidden.includes('Open gift shelf'), false);
+  assert.equal(hidden.includes('Live payment stays blocked'), false);
+  const stored = await env.DB.prepare(
+    'SELECT opportunity_id, donor_subject, amount_minor, currency, status, live_payment_executed FROM myworks_charity_gift_previews WHERE id=?'
+  ).bind(created.preview_id).first();
+  assert.equal(stored.opportunity_id, opportunity.opportunity_id);
+  assert.equal(stored.donor_subject, ownerSubject);
+  assert.equal(Number(stored.amount_minor), 2500);
+  assert.equal(stored.currency, 'USD');
+  assert.equal(stored.status, 'PREVIEW');
+  assert.equal(Number(stored.live_payment_executed), 0);
+  const cancelled = await call(env, '/api/app/myworks/charity-gifts/open?status=CANCELLED', {token: ownerToken});
+  assert.equal(cancelled.response.status, 200);
+  assert.equal(cancelled.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/charity-gifts/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/charity-gifts/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/charity-gifts/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/charity-gifts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

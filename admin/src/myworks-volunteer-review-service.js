@@ -321,3 +321,31 @@ export async function listMyWorksVolunteerReviews(database, actor) {
     }))
   };
 }
+
+export async function listMyWorksCharityGiftPreviews(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'MyWorks charity gift preview is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,opportunity_id,donor_subject,amount_minor,currency,status
+     FROM myworks_charity_gift_previews
+     WHERE donor_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    live_payment_executed: false,
+    affects_volunteer_eligibility: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      preview_id: row.id,
+      opportunity_id: row.opportunity_id,
+      donor_subject: row.donor_subject,
+      amount_minor: Number(row.amount_minor),
+      currency: row.currency,
+      status: row.status,
+      live_payment_executed: false,
+      affects_volunteer_eligibility: false
+    }))
+  };
+}

@@ -48,6 +48,19 @@
       <button class="button" type="submit">Read recorded opportunity</button>
       <p id="mercy-opportunity-recorded-status" role="status"></p>
     </form>
+    <form id="charity-gift-open-read-form" class="panel">
+      <h2>List visible charity gift previews</h2>
+      <p>Owner only. Lists this account's stored gift previews. The amount, the donor, and the opportunity stay hidden. Nothing is paid.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="PREVIEW">Preview</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List gift previews</button>
+      <p id="charity-gift-open-status" role="status"></p>
+    </form>
     <form id="volunteer-review-open-read-form" class="panel">
       <h2>List visible volunteer reviews</h2>
       <p>Owner only. Lists stored interest reviews. The person and the note stay hidden. Interest is not an assignment. Payments stay off.</p>

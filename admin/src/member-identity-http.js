@@ -1019,6 +1019,7 @@ import {createParishAssistanceDelegation} from './parish-assistance-taxonomy-int
 import {listParishAssistanceDelegations} from './parish-assistance-taxonomy-intake-service.js';
 import {reviewMyWorksVolunteerEligibility} from './myworks-volunteer-review-service.js';
 import {listMyWorksVolunteerReviews} from './myworks-volunteer-review-service.js';
+import {listMyWorksCharityGiftPreviews} from './myworks-volunteer-review-service.js';
 import {
   cancelParishAssistanceRequest,
   createParishAssistanceRequest,
@@ -1210,6 +1211,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/myworks/volunteer-reviews',
   '/api/app/myworks/volunteer-reviews/recorded',
   '/api/app/myworks/volunteer-reviews/open',
+  '/api/app/myworks/charity-gifts/open',
   '/api/app/myworks/volunteer-reviews/command',
   '/api/app/myworks/volunteer-signup/cancel/command',
   '/api/app/myworks/volunteer-signup',
@@ -2737,6 +2739,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/volunteer-reviews',
   '/api/app/myworks/volunteer-reviews/recorded',
   '/api/app/myworks/volunteer-reviews/open',
+  '/api/app/myworks/charity-gifts/open',
   '/api/app/myworks/volunteer-reviews/command',
   '/api/app/myworks/volunteer-signup/cancel/command',
   '/api/app/myworks/volunteer-signup',
@@ -9010,6 +9013,60 @@ async function dispatchMember(request, env, url) {
       photo_attached: false,
       identity_verified: false,
       assignment_made: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/charity-gifts/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['PREVIEW', 'CANCELLED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMyWorksCharityGiftPreviews(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        live_payment_executed: false,
+        affects_volunteer_eligibility: false,
+        confirmed: false,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      live_payment_executed: false,
+      affects_volunteer_eligibility: false,
+      confirmed: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/myworks/volunteer-reviews/open') {

@@ -908,6 +908,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/volunteer-reviews': ['POST'],
       '/api/app/myworks/volunteer-reviews/recorded': ['GET'],
       '/api/app/myworks/volunteer-reviews/open': ['GET'],
+      '/api/app/myworks/charity-gifts/open': ['GET'],
       '/api/app/myworks/volunteer-reviews/command': ['GET'],
       '/api/app/myworks/volunteer-signups/command': ['GET'],
       '/api/app/myworks/volunteer-signup': ['GET'],
@@ -2777,6 +2778,14 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     const values = singleValues(new Set(['request_id']));
     const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
     return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
+  }
+  if (pathname === '/api/app/myworks/charity-gifts/open') {
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['PREVIEW', 'CANCELLED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (pathname === '/api/app/myworks/volunteer-reviews/open') {
     const status = params.get('status');

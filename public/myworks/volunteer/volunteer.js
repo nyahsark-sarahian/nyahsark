@@ -41,6 +41,27 @@ document.getElementById('mercy-opportunity-recorded-read-form')?.addEventListene
   }
 });
 
+document.getElementById('charity-gift-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const giftStatus = document.getElementById('charity-gift-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/myworks/charity-gifts/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (giftStatus) {
+      giftStatus.textContent = response.ok
+        ? 'Stored gift previews listed. The amount, the donor, and the opportunity stay hidden. Nothing is paid.'
+        : (payload?.error || 'Stored gift previews could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('volunteer-review-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -1076,6 +1076,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(volunteerPage, /\/api\/app\/myworks\/mercy-opportunities\/open\?work_category=CORPORAL/);
   assert.match(volunteerPage, /id="mercy-opportunity-recorded-read-form"/);
   assert.match(volunteerPage, /\/api\/app\/myworks\/mercy-opportunities\/recorded\?request_id=/);
+  assert.match(volunteerPage, /id="charity-gift-open-read-form"/);
+  assert.match(volunteerPage, /\/api\/app\/myworks\/charity-gifts\/open/);
   assert.match(volunteerPage, /id="volunteer-review-open-read-form"/);
   assert.match(volunteerPage, /\/api\/app\/myworks\/volunteer-reviews\/open/);
   assert.match(volunteerPage, /id="volunteer-review-recorded-read-form"/);
@@ -4033,6 +4035,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(volunteerSignupCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/volunteer-signups/command');
   assert.equal(new URL(observed.url).search, '?request_id=myworks-volunteer-create-0001');
+  const charityGiftOpen = await proxyPublicRequest(request('/api/app/myworks/charity-gifts/open?status=PREVIEW'), env);
+  assert.equal(charityGiftOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/charity-gifts/open');
+  assert.equal(new URL(observed.url).search, '?status=PREVIEW');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/charity-gifts/open?foo=1'), env)).status, 404);
   const volunteerReviewOpen = await proxyPublicRequest(request('/api/app/myworks/volunteer-reviews/open?status=INTEREST_ONLY'), env);
   assert.equal(volunteerReviewOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/volunteer-reviews/open');

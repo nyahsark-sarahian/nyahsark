@@ -1468,6 +1468,117 @@ test('Offertory confirmation reload keeps the gift when the parish id is omitted
   assert.equal(reads, 1);
 });
 
+test('Offertory confirmation reload refuses an empty confirmation id', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: giveParishClient({
+      async createDonationIntent() {
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          confirmation_id: '',
+          amount_cents: 1000,
+          status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getConfirmation() {
+        reads += 1;
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          confirmation_id: 'confirm-aaaaaaaa',
+          amount_cents: 1000,
+          status: 'RECORDED',
+          intent_status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      }
+    })
+  });
+  await shell.openParish('local-sandbox');
+  shell.setAmountText('10.00');
+  const saved = shell.submitGiveIntent();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory confirmation reload keeps the gift when the confirmation id is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: giveParishClient({
+      async createDonationIntent() {
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          amount_cents: 1000,
+          status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getConfirmation() {
+        reads += 1;
+        return {
+          donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+          intent_id: 'intent-aaaaaaaa',
+          parish_id: 'parish-aaaaaaaa',
+          confirmation_id: 'confirm-aaaaaaaa',
+          amount_cents: 1000,
+          status: 'RECORDED',
+          intent_status: 'INTENT_RECORDED',
+          visibility: 'ANONYMOUS',
+          faith_scope: 'CATHOLIC',
+          cadence: 'ONE_TIME',
+          channel: 'IN_APP',
+          currency_code: 'USD',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      }
+    })
+  });
+  await shell.openParish('local-sandbox');
+  shell.setAmountText('10.00');
+  const done = await shell.submitGiveIntent();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No email was sent/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory confirmation reload refuses a different parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

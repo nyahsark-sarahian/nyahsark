@@ -194,6 +194,27 @@ document.getElementById('consultation-form')?.addEventListener('submit', async (
   }, 'consultation-result', 'Opening consultation…', 'The consultation could not be opened.', showConsultation, 'consultation_id');
 });
 
+document.getElementById('synod-grant-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/synodal-consultation/grants/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('consultation-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored grant read. The participant stays hidden. The consultation stays open.'
+        : (payload?.error || 'The stored grant could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('grant-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -336,6 +336,27 @@ document.getElementById('publish-form')?.addEventListener('submit', async (event
   'packet_id');
 });
 
+document.getElementById('contact-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const status = form.elements.namedItem('status').value;
+    const {response, payload} = await authorizedJson(`/api/app/evangelization/contacts/open?status=${encodeURIComponent(status)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('contact-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Visible pastoral contacts read. The name, the channel, and the warning stay hidden. Emergency services are not dispatched.'
+        : (payload?.error || 'The visible pastoral contacts could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('evangelization-contact-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

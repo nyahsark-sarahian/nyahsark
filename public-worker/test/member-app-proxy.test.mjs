@@ -2469,6 +2469,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(evangelPages, /question-command-read-form/);
   assert.match(evangelPages, /packet-command-read-form/);
   assert.match(evangelPages, /publish-command-read-form/);
+  assert.match(evangelPages, /contact-open-read-form/);
+  assert.match(evangelPages, /\/api\/app\/evangelization\/contacts\/open\?status=/);
   assert.match(evangelPages, /evangelization-contact-recorded-read-form/);
   assert.match(evangelPages, /contact-command-read-form/);
   assert.match(evangelPages, /evangelization-referral-recorded-read-form/);
@@ -11331,6 +11333,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/evangelization/referrals/command?request_id=http-eva-ref-000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/evangelization/referrals/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/evangelization/referrals?request_id=http-eva-ref-000000001'), env)).status, 404);
+  const evangelContactOpen = await proxyPublicRequest(
+    request('/api/app/evangelization/contacts/open?status=ACTIVE'),
+    env
+  );
+  assert.equal(evangelContactOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/evangelization/contacts/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/evangelization/contacts/open?status=ACTIVE&foo=1'), env)).status, 404);
   const evangelContactRecord = await proxyPublicRequest(
     request('/api/app/evangelization/contacts/recorded?request_id=evct-art-http1'),
     env

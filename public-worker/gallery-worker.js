@@ -1846,6 +1846,7 @@ function publicRoute(pathname, method) {
       '/api/app/evangelization/packet': ['GET'],
       '/api/app/evangelization/publish': ['POST'],
       '/api/app/evangelization/publish/command': ['GET'],
+      '/api/app/evangelization/contacts/open': ['GET'],
       '/api/app/evangelization/contacts': ['GET', 'POST'],
       '/api/app/evangelization/contacts/command': ['GET'],
       '/api/app/evangelization/contacts/recorded': ['GET'],
@@ -4165,6 +4166,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/evangelization/contacts/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['ACTIVE', 'INACTIVE', 'ARCHIVED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/evangelization/contacts/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

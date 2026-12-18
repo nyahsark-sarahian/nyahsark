@@ -21210,6 +21210,42 @@ test('recorded pastoral contact is read after the contact POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await contactTotal(), 0);
+  const buyerContactOpen = await call(env, '/api/app/evangelization/contacts/open?status=ACTIVE', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerContactOpen.response.status, 403);
+  const emptyContactOpen = await call(env, '/api/app/evangelization/contacts/open?status=ACTIVE', {
+    token: login.payload.token
+  });
+  assert.equal(emptyContactOpen.response.status, 200);
+  assert.equal(emptyContactOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(emptyContactOpen.payload.items.length, 0);
+  assert.equal(emptyContactOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyContactOpen.payload.faith_inferred, false);
+  assert.equal(emptyContactOpen.payload.live_email_sent, false);
+  assert.equal(emptyContactOpen.payload.payment_executed, false);
+  assert.equal(emptyContactOpen.payload.emergency_dispatch, false);
+  const photoContactOpen = await call(env, '/api/app/evangelization/contacts/open?status=ACTIVE&photo=1', {
+    token: login.payload.token
+  });
+  assert.equal(photoContactOpen.response.status, 400);
+  const extraContactOpen = await call(env, '/api/app/evangelization/contacts/open?status=ACTIVE&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extraContactOpen.response.status, 404);
+  const readyContactOpen = await call(env, '/api/app/evangelization/contacts/open?status=READY', {
+    token: login.payload.token
+  });
+  assert.equal(readyContactOpen.response.status, 400);
+  const paidContactOpen = await call(env, '/api/app/evangelization/contacts/open?status=ACTIVE&payment_executed=true', {
+    token: login.payload.token
+  });
+  assert.equal(paidContactOpen.response.status, 400);
+  const duplicateContactOpen = await call(env, '/api/app/evangelization/contacts/open?status=ACTIVE&status=INACTIVE', {
+    token: login.payload.token
+  });
+  assert.equal(duplicateContactOpen.response.status, 404);
+  assert.equal(await contactTotal(), 0);
   const created = await call(env, '/api/app/evangelization/contacts', {
     method: 'POST',
     token: login.payload.token,
@@ -21269,6 +21305,38 @@ test('recorded pastoral contact is read after the contact POST', async () => {
   assert.equal(hidden.includes('Sandbox parish office'), false);
   assert.equal(hidden.includes('Sandbox parish channel'), false);
   assert.equal(hidden.includes('Sandbox parish notice'), false);
+  const contactOpen = await call(env, '/api/app/evangelization/contacts/open?status=ACTIVE', {
+    token: login.payload.token
+  });
+  assert.equal(contactOpen.response.status, 200);
+  assert.equal(contactOpen.payload.items.length, 1);
+  assert.equal(contactOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(contactOpen.payload.items[0].verified, true);
+  assert.equal(contactOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(contactOpen.payload.items[0].autonomous, false);
+  assert.equal(contactOpen.payload.items[0].public, false);
+  assert.equal(contactOpen.payload.items[0].file_uploaded, false);
+  assert.equal(contactOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(contactOpen.payload.items[0].faith_inferred, false);
+  assert.equal(contactOpen.payload.items[0].live_email, false);
+  assert.equal(contactOpen.payload.items[0].live_payment, false);
+  const contactOpenHidden = JSON.stringify(contactOpen.payload);
+  assert.equal(contactOpenHidden.includes('eva-ctc-'), false);
+  assert.equal(contactOpenHidden.includes('sandbox-contact'), false);
+  assert.equal(contactOpenHidden.includes('Sandbox parish office'), false);
+  assert.equal(contactOpenHidden.includes('Sandbox parish channel'), false);
+  assert.equal(contactOpenHidden.includes('Sandbox parish notice'), false);
+  assert.equal(contactOpenHidden.includes('does not constitute legal advice'), false);
+  const inactiveContactOpen = await call(env, '/api/app/evangelization/contacts/open?status=INACTIVE', {
+    token: login.payload.token
+  });
+  assert.equal(inactiveContactOpen.response.status, 200);
+  assert.equal(inactiveContactOpen.payload.items.length, 0);
+  const listedContacts = await call(env, '/api/app/evangelization/contacts', {
+    token: login.payload.token
+  });
+  assert.equal(listedContacts.response.status, 200);
+  assert.equal(JSON.stringify(listedContacts.payload).includes('Sandbox parish office'), true);
   const command = await call(env, '/api/app/evangelization/contacts/command?request_id=evct-art-http1', {
     token: login.payload.token
   });

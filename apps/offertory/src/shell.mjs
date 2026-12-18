@@ -3632,6 +3632,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (payload.method && payload.method !== 'CARD_ON_FILE') {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (payload.method != null && payload.method !== 'CARD_ON_FILE') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         phase = 'success';
         status = 'Unsupported payment method blocked. No PAN is stored. Nothing was charged.';
       });

@@ -35642,6 +35642,23 @@ test('recorded volunteer training is read after the training POST', async () => 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await trainingTotal(), 0);
+  assert.equal((await call(env, '/api/app/volunteer/training/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/training/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/training/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/training/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/training/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/training/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/training/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/training/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyTrainingOpen = await call(env, '/api/app/volunteer/training/open', {token: login.payload.token});
+  assert.equal(emptyTrainingOpen.response.status, 200);
+  assert.equal(emptyTrainingOpen.payload.items.length, 0);
+  assert.equal(emptyTrainingOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyTrainingOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyTrainingOpen.payload.faith_inferred, false);
+  assert.equal(emptyTrainingOpen.payload.live_email_sent, false);
+  assert.equal(emptyTrainingOpen.payload.payment_executed, false);
+  assert.equal(emptyTrainingOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/volunteer/training', {
     method: 'POST',
     token: login.payload.token,
@@ -35708,6 +35725,27 @@ test('recorded volunteer training is read after the training POST', async () => 
   assert.equal(command.payload.renew_every_days, 365);
   assert.equal(command.payload.safeguarding_guaranteed, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const trainingOpen = await call(env, '/api/app/volunteer/training/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(trainingOpen.response.status, 200);
+  assert.equal(trainingOpen.payload.items.length, 1);
+  assert.equal(trainingOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.required === false && item.safeguarding_guaranteed === false && item.employment_decision === false && item.background_check_adjudicated === false && item.can_publish === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const trainingOpenText = JSON.stringify(trainingOpen.payload);
+  assert.equal(trainingOpenText.includes('Sandbox training'), false);
+  assert.equal(trainingOpenText.includes('sandbox-training'), false);
+  assert.equal(trainingOpenText.includes('vol-trn-'), false);
+  assert.equal(trainingOpenText.includes('365'), false);
+  assert.equal((await call(env, '/api/app/volunteer/training/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingTraining = await call(env, '/api/app/volunteer/training', {token: login.payload.token});
+  const existingTrainingText = JSON.stringify(existingTraining.payload);
+  assert.equal(existingTrainingText.includes('Sandbox training'), true);
+  assert.equal(existingTrainingText.includes('sandbox-training'), true);
+  assert.equal(existingTrainingText.includes('vol-trn-'), true);
+  assert.equal(trainingOpen.payload.identity_verification.enabled, false);
+  assert.equal(trainingOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(trainingOpen.payload.faith_inferred, false);
+  assert.equal(trainingOpen.payload.live_email_sent, false);
+  assert.equal(trainingOpen.payload.payment_executed, false);
+  assert.equal(trainingOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded toolkit support request is read after the request POST', async () => {

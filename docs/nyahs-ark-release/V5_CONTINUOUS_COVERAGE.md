@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Volunteer training open list | Volunteer training open list | LOCAL_TESTED |
 | Volunteer completion open list | Volunteer completion open list | LOCAL_TESTED |
 | Volunteer notification open list | Volunteer notification open list | LOCAL_TESTED |
 | Fact claim open list | Fact claim open list | LOCAL_TESTED |

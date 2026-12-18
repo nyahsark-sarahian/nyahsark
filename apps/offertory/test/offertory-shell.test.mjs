@@ -59450,6 +59450,60 @@ test('Offertory plan schedule reload refuses a different action', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory plan weekday change refuses an empty plan', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {plan_id: '', status: 'ACTIVE', action: 'CHANGE_SCHEDULE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: []};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const changed = shell.changePlanWeekday('plan-aaaaaaaa', 1, 0);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await changed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory plan weekday change keeps the plan when the plan is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {status: 'ACTIVE', action: 'CHANGE_SCHEDULE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: []};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const done = await shell.changePlanWeekday('plan-aaaaaaaa', 1, 0);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Weekly plan weekday changed/i);
+  assert.equal(reads, 2);
+});
+
 test('Offertory plan weekday change refuses a different plan', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

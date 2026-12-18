@@ -2714,12 +2714,18 @@ export function createMyWorksShell({
         if (loaded.privacy_level && loaded.privacy_level !== 'PRIVATE') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
+        if (loaded.privacy_level === '') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
         if (loaded.profile_id && typeof client.getProfile === 'function') {
           profile = await client.getProfile(loaded.profile_id);
           if (profile.storefront_inferred || profile.dispatch) {
             throw new Error('MyWorks app refused a dispatch promise.');
           }
           if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
+            throw new Error('MyWorks app refused a public lay profile.');
+          }
+          if (profile.privacy_level === '') {
             throw new Error('MyWorks app refused a public lay profile.');
           }
         } else {
@@ -2749,6 +2755,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (profile.privacy_level && profile.privacy_level !== 'PRIVATE') {
+          throw new Error('MyWorks app refused a public lay profile.');
+        }
+        if (profile.privacy_level === '') {
           throw new Error('MyWorks app refused a public lay profile.');
         }
         route = 'profile';

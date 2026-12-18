@@ -797,3 +797,85 @@ test('MyWorks sign in keeps the profile private when the fields stay closed', as
   assert.match(done.status, /Personal workspace selected/i);
   assert.match(done.status, /grant/i);
 });
+
+function privateProfile(extra = {}) {
+  const row = {
+    profile_id: 'profile-aaaaaaaa',
+    privacy_level: 'PRIVATE',
+    dispatch: false,
+    storefront_inferred: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function refreshProfileCase(loadedExtra, reloadedExtra = {}) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async me() { return privateProfile(loadedExtra); },
+      async getProfile() { return privateProfile(reloadedExtra); }
+    }
+  });
+  return shell.refreshProfile();
+}
+
+async function openProfileCase(extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async getProfile() { return privateProfile(extra); }
+    }
+  });
+  return shell.openProfile('profile-aaaaaaaa');
+}
+
+test('MyWorks profile refresh refuses an empty loaded privacy level', async () => {
+  const done = await refreshProfileCase({privacy_level: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public lay profile/i);
+});
+
+test('MyWorks profile refresh refuses an empty reloaded privacy level', async () => {
+  const done = await refreshProfileCase({}, {privacy_level: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public lay profile/i);
+});
+
+test('MyWorks profile open refuses an empty privacy level', async () => {
+  const done = await openProfileCase({privacy_level: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'profile');
+  assert.match(done.error, /public lay profile/i);
+});
+
+test('MyWorks profile refresh keeps the profile private when privacy is omitted', async () => {
+  const done = await refreshProfileCase({privacy_level: 'OMIT'}, {privacy_level: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lay Catholic profile/i);
+  assert.match(done.status, /No dispatch/i);
+});
+
+test('MyWorks profile open keeps the profile private when privacy is omitted', async () => {
+  const done = await openProfileCase({privacy_level: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lay Catholic profile/i);
+  assert.match(done.status, /No dispatch/i);
+});
+
+test('MyWorks profile refresh keeps the profile private when privacy stays closed', async () => {
+  const done = await refreshProfileCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lay Catholic profile/i);
+  assert.match(done.status, /No dispatch/i);
+});
+
+test('MyWorks profile open keeps the profile private when privacy stays closed', async () => {
+  const done = await openProfileCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Lay Catholic profile/i);
+  assert.match(done.status, /No dispatch/i);
+});

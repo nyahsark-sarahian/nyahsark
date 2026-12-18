@@ -6789,6 +6789,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.stage_advanced || payload.live_email) {
       throw new Error('Native app refused website appointment stages.');
     }
+    if (payload.stage_advanced === '') {
+      throw new Error('Native app refused website appointment stages.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website appointment stages.');
+    }
+    const appointmentStageItems = Array.isArray(payload.items) ? payload.items : [];
+    if (appointmentStageItems.some((item) => item?.stage_advanced || item?.live_email)) {
+      throw new Error('Native app refused website appointment stages.');
+    }
+    if (appointmentStageItems.some((item) => item?.stage_advanced === '')) {
+      throw new Error('Native app refused website appointment stages.');
+    }
+    if (appointmentStageItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website appointment stages.');
+    }
     return {route: 'website-appointment-stages', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-archive-permissions') {

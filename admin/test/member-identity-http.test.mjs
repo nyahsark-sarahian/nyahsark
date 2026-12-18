@@ -28104,6 +28104,22 @@ test('recorded religious institute is read after the institute POST', async () =
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await instituteTotal(), 0);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes/open?status=ACTIVE&status=INACTIVE', {token: login.payload.token})).response.status, 404);
+  const emptyInstituteOpen = await call(env, '/api/app/institute-knowledge/institutes/open', {token: login.payload.token});
+  assert.equal(emptyInstituteOpen.response.status, 200);
+  assert.equal(emptyInstituteOpen.payload.items.length, 0);
+  assert.equal(emptyInstituteOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyInstituteOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyInstituteOpen.payload.faith_inferred, false);
+  assert.equal(emptyInstituteOpen.payload.live_email_sent, false);
+  assert.equal(emptyInstituteOpen.payload.payment_executed, false);
+  assert.equal(emptyInstituteOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/institute-knowledge/institutes', {
     method: 'POST',
     token: login.payload.token,
@@ -28166,6 +28182,24 @@ test('recorded religious institute is read after the institute POST', async () =
   assert.equal(command.payload.status, 'ACTIVE');
   assert.equal(command.payload.autonomous, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox institute'), false);
+  const instituteOpen = await call(env, '/api/app/institute-knowledge/institutes/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(instituteOpen.response.status, 200);
+  assert.equal(instituteOpen.payload.items.length, 1);
+  assert.equal(instituteOpen.payload.items.every((item) => item.status === 'ACTIVE' && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const instituteOpenText = JSON.stringify(instituteOpen.payload);
+  assert.equal(instituteOpenText.includes('Sandbox institute'), false);
+  assert.equal(instituteOpenText.includes('sandbox-institute'), false);
+  assert.equal(instituteOpenText.includes('Sandbox community'), false);
+  assert.equal(instituteOpenText.includes('rik-ins-'), false);
+  assert.equal((await call(env, '/api/app/institute-knowledge/institutes/open?status=INACTIVE', {token: login.payload.token})).payload.items.length, 0);
+  const existingInstitutes = await call(env, '/api/app/institute-knowledge/institutes', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingInstitutes.payload).includes('Sandbox institute'), true);
+  assert.equal(instituteOpen.payload.identity_verification.enabled, false);
+  assert.equal(instituteOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(instituteOpen.payload.faith_inferred, false);
+  assert.equal(instituteOpen.payload.live_email_sent, false);
+  assert.equal(instituteOpen.payload.payment_executed, false);
+  assert.equal(instituteOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded literacy attempt is read after the attempt POST', async () => {

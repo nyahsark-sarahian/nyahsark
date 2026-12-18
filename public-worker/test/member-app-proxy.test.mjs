@@ -1891,6 +1891,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(literacy, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(literacy), false);
   assert.match(institute, /\/api\/app\/institute-knowledge\/institutes/);
+  assert.match(institute, /religious-institute-open-read-form/);
   assert.match(institute, /religious-institute-recorded-read-form/);
   assert.match(institute, /institute-command-read-form/);
   assert.match(institute, /archive-collection-open-read-form/);
@@ -8202,6 +8203,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(institutes.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/institutes');
   assert.equal(new URL(observed.url).search, '');
+  const instituteOpen = await proxyPublicRequest(request('/api/app/institute-knowledge/institutes/open?status=ACTIVE'), env);
+  assert.equal(instituteOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/institute-knowledge/institutes/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/institute-knowledge/institutes/open?status=ACTIVE&foo=1'), env)).status, 404);
   const instituteRecord = await proxyPublicRequest(
     request('/api/app/institute-knowledge/institutes/recorded?request_id=rins-art-http1'),
     env

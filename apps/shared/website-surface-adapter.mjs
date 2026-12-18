@@ -5169,6 +5169,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.live_wcag_claimed || payload.live_email) {
       throw new Error('Native app refused website accessibility facts.');
     }
+    if (payload.live_wcag_claimed === '') {
+      throw new Error('Native app refused website accessibility facts.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website accessibility facts.');
+    }
+    const accessibilityFactItems = Array.isArray(payload.items) ? payload.items : [];
+    if (accessibilityFactItems.some((item) => item?.live_wcag_claimed || item?.live_email)) {
+      throw new Error('Native app refused website accessibility facts.');
+    }
+    if (accessibilityFactItems.some((item) => item?.live_wcag_claimed === '')) {
+      throw new Error('Native app refused website accessibility facts.');
+    }
+    if (accessibilityFactItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website accessibility facts.');
+    }
     return {route: 'website-accessibility-facts', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-volunteer-completions') {

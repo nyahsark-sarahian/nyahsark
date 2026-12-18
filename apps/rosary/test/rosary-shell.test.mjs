@@ -7116,6 +7116,75 @@ for (const [key, label] of charityProgramFlags) {
   });
 }
 
+function accessibilityFactRow(overrides = {}, omit = []) {
+  const row = {
+    fact_id: 'access-aaaaaaaa',
+    live_wcag_claimed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function accessibilityFactPayload(overrides = {}, omit = [], item = accessibilityFactRow()) {
+  const row = {
+    items: item ? [item] : [],
+    live_wcag_claimed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function accessibilityFactCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAccessibilityFacts() { return payload; }
+    }
+  });
+  return shell.openAccessibilityFacts();
+}
+
+const accessibilityFactFlags = [
+  ['live_wcag_claimed', 'wcag'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of accessibilityFactFlags) {
+  test(`Rosary accessibility facts refuses an empty ${label} flag`, async () => {
+    const done = await accessibilityFactCase(accessibilityFactPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website accessibility facts/i);
+  });
+  test(`Rosary accessibility facts keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await accessibilityFactCase(accessibilityFactPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Accessibility facts stay on the website Worker/i);
+  });
+  test(`Rosary accessibility facts refuses an empty ${label} flag on a fact row`, async () => {
+    const done = await accessibilityFactCase(accessibilityFactPayload({}, [], accessibilityFactRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website accessibility facts/i);
+  });
+  test(`Rosary accessibility facts keeps the overlay when a fact row ${label} flag is omitted`, async () => {
+    const done = await accessibilityFactCase(accessibilityFactPayload({}, [], accessibilityFactRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Accessibility facts stay on the website Worker/i);
+  });
+}
+
+test('Rosary accessibility facts keeps the overlay when a live WCAG claim is false', async () => {
+  const done = await accessibilityFactCase(accessibilityFactPayload({live_wcag_claimed: false}, [], accessibilityFactRow({live_wcag_claimed: false})));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Accessibility facts stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

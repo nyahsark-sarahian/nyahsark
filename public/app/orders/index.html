@@ -1336,6 +1336,21 @@
       </label>
       <button class="button" type="submit">Record pending order</button>
     </form>
+    <form id="order-snapshot-open-read-form" class="panel">
+      <h2>List visible pending orders</h2>
+      <p>Owner only. Lists unpaid orders recorded for this account. The order, the line, and the amounts stay hidden. Nothing is charged and no email is sent.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="PENDING">Pending</option>
+          <option value="AUTHORIZED">Authorized</option>
+          <option value="PAID">Paid</option>
+          <option value="PAYMENT_FAILED">Payment failed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List pending orders</button>
+      <p id="order-snapshot-open-status" role="status"></p>
+    </form>
     <form id="order-snapshot-read-form" class="panel">
       <h2>Read a pending Catholic order</h2>
       <p>Owner only. Reads a sandbox order that was already recorded as pending. The order, the customer, and the line stay hidden. No price is shown, no email is sent, and no payment is taken.</p>

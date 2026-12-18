@@ -269,6 +269,40 @@ export async function seedCatholicCustomerOrder(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listCustomerOrderSnapshots(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Customer orders are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT order_ref,customer_subject,financial_state,fulfillment_state,currency,
+            merchandise_subtotal_cents,shipping_cents,tax_cents,total_cents,lines_json,paid
+     FROM commerce_customer_order_snapshots
+     WHERE customer_subject=?
+     ORDER BY created_at DESC,order_ref ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    payment_executed: false,
+    live_email_sent: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      order_ref: row.order_ref,
+      customer_subject: row.customer_subject,
+      status: row.financial_state,
+      fulfillment_state: row.fulfillment_state,
+      currency: row.currency,
+      merchandise_subtotal_cents: row.merchandise_subtotal_cents == null ? null : Number(row.merchandise_subtotal_cents),
+      shipping_cents: row.shipping_cents == null ? null : Number(row.shipping_cents),
+      tax_cents: row.tax_cents == null ? null : Number(row.tax_cents),
+      total_cents: row.total_cents == null ? null : Number(row.total_cents),
+      lines_json: row.lines_json,
+      paid: Number(row.paid) === 1,
+      payment_executed: false,
+      live_email_sent: false
+    }))
+  };
+}
+
 export async function getCatholicCustomerOrder(database, orderRef, actor) {
   if (!database?.prepare) throw new HttpError(503, 'Customer orders are temporarily unavailable');
   const subject = requireMember(actor);

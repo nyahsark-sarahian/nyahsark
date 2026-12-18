@@ -668,6 +668,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /The order list stays off this read/);
   assert.match(orders, /staff-export-form/);
   assert.match(orders, /order-snapshot-form/);
+  assert.match(orders, /order-snapshot-open-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/snapshots\/open/);
   assert.match(orders, /order-snapshot-read-form/);
   assert.match(orders, /staff-support-note-form/);
   assert.match(orders, /shipment-message-form/);
@@ -14132,6 +14134,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const snapshotOpen = await proxyPublicRequest(request('/api/app/orders/snapshots/open?status=PENDING'), env);
+  assert.equal(snapshotOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/snapshots/open');
+  assert.equal(new URL(observed.url).search, '?status=PENDING');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/snapshots/open?foo=1'), env)).status, 404);
   const snapshotRead = await proxyPublicRequest(request('/api/app/orders/snapshots?request_id=http-snap-0001', {headers}), env);
   assert.equal(snapshotRead.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/orders/snapshots');

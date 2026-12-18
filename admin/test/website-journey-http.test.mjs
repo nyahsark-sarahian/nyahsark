@@ -58276,3 +58276,97 @@ test('recorded routing proposal is listed after the proposal', async () => {
   assert.equal((await call(env, '/api/app/parish-assistance/routing-proposals/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/parish-assistance/routing-proposals/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });
+
+test('recorded customer order snapshot is listed after the snapshot', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'snapshot-buyer', role: 'BUYER', prefix: 'snapshot-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const snapshotTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_customer_order_snapshots'
+  ).first())?.n || 0);
+  assert.equal(await snapshotTotal(), 0);
+  const empty = await call(env, '/api/app/orders/snapshots/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal((await call(env, '/api/app/orders/snapshots/open', {token: buyer.token})).response.status, 403);
+  const orderRef = 'bench-order-3003';
+  const lineTitle = 'Local bench line';
+  const created = await seedCatholicCustomerOrder(env.DB, {
+    requestId: 'snapshot-open-http1',
+    orderRef,
+    customerSubject: ownerSubject,
+    currency: 'USD',
+    financialState: 'PENDING',
+    fulfillmentState: 'PROCESSING',
+    merchandiseSubtotalCents: 0,
+    shippingCents: 0,
+    taxCents: 0,
+    totalCents: 0,
+    lines: [{title: lineTitle, quantity: 1, line_total_cents: 0}]
+  }, ownerActor);
+  const buyerOrder = 'bench-order-3004';
+  await seedCatholicCustomerOrder(env.DB, {
+    requestId: 'snapshot-open-buyer1',
+    orderRef: buyerOrder,
+    customerSubject: buyerSubject,
+    currency: 'USD',
+    financialState: 'PENDING',
+    fulfillmentState: 'PROCESSING',
+    merchandiseSubtotalCents: 0,
+    shippingCents: 0,
+    taxCents: 0,
+    totalCents: 0,
+    lines: [{title: 'Buyer bench line', quantity: 1, line_total_cents: 0}]
+  }, buyerActor);
+  assert.equal(created.financial_state, 'PENDING');
+  assert.equal(created.paid, false);
+  assert.equal(created.live_email_sent, false);
+  assert.equal(await snapshotTotal(), 2);
+  const open = await call(env, '/api/app/orders/snapshots/open?status=PENDING', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'PENDING');
+  assert.equal(open.payload.items[0].paid, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(orderRef), false);
+  assert.equal(hidden.includes(buyerOrder), false);
+  assert.equal(hidden.includes(lineTitle), false);
+  assert.equal(hidden.includes('Buyer bench line'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('USD'), false);
+  assert.equal(hidden.includes('PROCESSING'), false);
+  const stored = await env.DB.prepare(
+    'SELECT customer_subject, financial_state, fulfillment_state, currency, total_cents, lines_json, paid FROM commerce_customer_order_snapshots WHERE order_ref=?'
+  ).bind(orderRef).first();
+  assert.equal(stored.customer_subject, ownerSubject);
+  assert.equal(stored.financial_state, 'PENDING');
+  assert.equal(stored.fulfillment_state, 'PROCESSING');
+  assert.equal(stored.currency, 'USD');
+  assert.equal(Number(stored.total_cents), 0);
+  assert.equal(String(stored.lines_json).includes(lineTitle), true);
+  assert.equal(Number(stored.paid), 0);
+  const paid = await call(env, '/api/app/orders/snapshots/open?status=PAID', {token: ownerToken});
+  assert.equal(paid.response.status, 200);
+  assert.equal(paid.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/orders/snapshots/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/snapshots/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/snapshots/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/snapshots/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});

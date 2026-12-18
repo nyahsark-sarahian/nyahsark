@@ -3588,6 +3588,27 @@ document.getElementById('shipment-lookup-form')?.addEventListener('submit', asyn
   }
 });
 
+document.getElementById('order-snapshot-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const snapshotStatus = document.getElementById('order-snapshot-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/orders/snapshots/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (snapshotStatus) {
+      snapshotStatus.textContent = response.ok
+        ? 'Stored orders listed. The order and the amounts stay hidden. Nothing was charged.'
+        : (payload?.error || 'Stored orders could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('order-snapshot-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

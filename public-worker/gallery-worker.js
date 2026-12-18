@@ -616,6 +616,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/shipment-records': ['GET', 'POST'],
       '/api/app/orders/shipment-status': ['POST'],
       '/api/app/orders/snapshots': ['GET', 'POST'],
+      '/api/app/orders/snapshots/open': ['GET'],
       '/api/app/orders/engraving': ['GET', 'POST'],
       '/api/app/orders/engraving/profile': ['GET'],
       '/api/app/orders/engraving/preview': ['POST'],
@@ -9550,6 +9551,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/orders/snapshots/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['PENDING', 'AUTHORIZED', 'PAID', 'PAYMENT_FAILED', 'REFUND_PENDING', 'PARTIALLY_REFUNDED', 'REFUNDED', 'DISPUTED', 'UNKNOWN'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/orders/snapshots') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

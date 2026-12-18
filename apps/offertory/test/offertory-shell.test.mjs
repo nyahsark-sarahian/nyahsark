@@ -107311,3 +107311,62 @@ test('Offertory memorial list keeps the contribution when consent stays recorded
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Nothing was charged/i);
 });
+
+function planMoneyRow(attached) {
+  const row = {
+    plan_id: 'plan-aaaaaaaa',
+    parish_id: 'parish-aaaaaaaa',
+    donor_subject: 'donor-aaaaaaaa',
+    fund_id: 'fund-aaaaaaaa',
+    amount_cents: 2500,
+    next_due_date: '2026-12-01',
+    version: 1,
+    status: 'ACTIVE',
+    faith_scope: 'CATHOLIC',
+    currency_code: 'USD',
+    cadence: 'MONTHLY',
+    weekday: null,
+    month_day: 1,
+    charged: false,
+    payment_attempted: false,
+    scheduled_charge_enabled: false
+  };
+  if (attached !== undefined) row.payment_method_attached = attached;
+  return row;
+}
+
+async function planMoneyCase(attached) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createRecurringPlan() { return planMoneyRow(attached); },
+      async listRecurringPlans() {
+        return {faith_scope: 'CATHOLIC', charged: false, items: [planMoneyRow(attached)]};
+      },
+      async getRecurringPlan() { return planMoneyRow(attached); }
+    }
+  });
+  shell.selectFund('fund-aaaaaaaa');
+  shell.setAmountText('25.00');
+  return shell.createRecurringPlan();
+}
+
+test('Offertory plan refuses an empty payment method flag', async () => {
+  const done = await planMoneyCase('');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory plan keeps the plan when the payment method flag is omitted', async () => {
+  const done = await planMoneyCase(undefined);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged recurring plan/i);
+});
+
+test('Offertory plan keeps the plan when no payment method is attached', async () => {
+  const done = await planMoneyCase(false);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Scheduled charge stays disabled/i);
+});

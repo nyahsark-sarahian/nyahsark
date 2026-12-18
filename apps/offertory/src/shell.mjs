@@ -123,6 +123,9 @@ function rejectPlanMoney(row) {
   if (row?.payment_method_attached === true) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.payment_method_attached === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   return row;
 }
 

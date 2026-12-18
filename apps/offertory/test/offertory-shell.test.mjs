@@ -96196,6 +96196,55 @@ test('Offertory history reload allows an omitted fund', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory history reload refuses an empty donor reference', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async setHistoryStatus() {
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'FAILED',
+          failed: true,
+          refunded: false,
+          pending: false,
+          donor_reference: 'ref-aaaaaaaa',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async getIntent() {
+        reads += 1;
+        return {
+          intent_id: 'intent-aaaaaaaa',
+          status: 'INTENT_RECORDED',
+          visibility: 'NAMED',
+          display_status: 'FAILED',
+          failed: true,
+          refunded: false,
+          pending: false,
+          donor_reference: '',
+          charged: false,
+          payment_attempted: false,
+          live_email: false
+        };
+      },
+      async listIntents() { return {items: []}; }
+    }
+  });
+  const labeled = shell.markHistoryFailed('intent-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await labeled;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory history reload refuses a different donor reference', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

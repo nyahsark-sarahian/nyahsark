@@ -2095,7 +2095,7 @@ export function createRosaryShell({session, client} = {}) {
         if (
           payload.individual_enumeration
           || payload.crucifix_counts
-          || liveSessions.some((item) => item.individual_enumeration || item.participants || item.participant_names)
+          || liveSessions.some((item) => item.individual_enumeration || item.participants || item.participant_names || item.hardware || item.crucifix_counts || item.live_email)
         ) {
           throw new Error('Rosary app refused individual enumeration.');
         }
@@ -2112,6 +2112,15 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused individual enumeration.');
         }
         if (liveSessions.some((item) => item?.participant_names === '')) {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (liveSessions.some((item) => item?.hardware === '')) {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (liveSessions.some((item) => item?.crucifix_counts === '')) {
+          throw new Error('Rosary app refused individual enumeration.');
+        }
+        if (liveSessions.some((item) => item?.live_email === '')) {
           throw new Error('Rosary app refused individual enumeration.');
         }
         if (typeof client.getLiveSession === 'function') {
@@ -3289,10 +3298,31 @@ export function createRosaryShell({session, client} = {}) {
         if (reminderPayload?.live_email || reminderPayload?.delivery_guaranteed) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (reminderPayload?.live_email === '') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (reminderPayload?.delivery_guaranteed === '') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         if (devicePayload?.hardware || devicePayload?.lighting || devicePayload?.illuminated) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (devicePayload?.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devicePayload?.lighting === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devicePayload?.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (groupPayload?.hardware || openPayload?.hardware) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (groupPayload?.hardware === '') {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (openPayload?.hardware === '') {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         reminders = reminderPayload || null;
@@ -3324,6 +3354,27 @@ export function createRosaryShell({session, client} = {}) {
             || livePayload?.hardware
             || listedLive.some((item) => item?.individual_enumeration || item?.participants || item?.participant_names || item?.hardware)
           ) {
+            throw new Error('Rosary app refused individual enumeration.');
+          }
+          if (livePayload?.individual_enumeration === '') {
+            throw new Error('Rosary app refused individual enumeration.');
+          }
+          if (livePayload?.crucifix_counts === '') {
+            throw new Error('Rosary app refused individual enumeration.');
+          }
+          if (livePayload?.hardware === '') {
+            throw new Error('Rosary app refused individual enumeration.');
+          }
+          if (listedLive.some((item) => item?.individual_enumeration === '')) {
+            throw new Error('Rosary app refused individual enumeration.');
+          }
+          if (listedLive.some((item) => item?.participants === '')) {
+            throw new Error('Rosary app refused individual enumeration.');
+          }
+          if (listedLive.some((item) => item?.participant_names === '')) {
+            throw new Error('Rosary app refused individual enumeration.');
+          }
+          if (listedLive.some((item) => item?.hardware === '')) {
             throw new Error('Rosary app refused individual enumeration.');
           }
           liveSessions = listedLive;

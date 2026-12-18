@@ -11022,6 +11022,73 @@ async function liveOpenCase(row) {
   return {done, reads};
 }
 
+function homeReminder(overrides = {}, omit = []) {
+  const row = {channel: 'NONE', live_email: false, delivery_guaranteed: false, ...overrides};
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function deviceEnvelope(overrides = {}, omit = []) {
+  const row = {items: [], hardware: false, lighting: false, illuminated: false, ...overrides};
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function groupEnvelope(overrides = {}, omit = []) {
+  const row = {items: [], hardware: false, ...overrides};
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function dashLiveItem(overrides = {}, omit = []) {
+  const row = {
+    session_id: 'live-aaaaaaaa',
+    individual_enumeration: false,
+    participants: false,
+    participant_names: false,
+    hardware: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function dashLive(overrides = {}, omit = [], item = dashLiveItem()) {
+  const row = {
+    items: [item],
+    individual_enumeration: false,
+    crucifix_counts: false,
+    hardware: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function dashboardCase(extra = {}) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          hardware: false,
+          illuminated: false,
+          live_email: false,
+          storefront_inferred: false
+        };
+      },
+      ...extra
+    }
+  });
+  shell.setDisplayName('Maria');
+  const signed = await shell.signIn();
+  if (signed.phase !== 'success') return {done: signed};
+  return {done: await shell.refreshDashboard()};
+}
+
 function savedGroup(overrides = {}, omit = []) {
   const row = {
     group_id: 'rosary-grp-aaaaaaaa',
@@ -11619,6 +11686,304 @@ test('Rosary group open keeps the group when the saved email flag is omitted', a
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Local prayer circle/i);
   assert.equal(lists, 1);
+});
+
+test('Rosary home refuses an empty live enumeration flag', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({individual_enumeration: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+});
+
+test('Rosary home keeps the prayer home when the live enumeration flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, ['individual_enumeration']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty live crucifix count', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({crucifix_counts: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+});
+
+test('Rosary home keeps the prayer home when the live crucifix count is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, ['crucifix_counts']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty live hardware flag', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({hardware: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+});
+
+test('Rosary home keeps the prayer home when the live hardware flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, ['hardware']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty enumeration flag on a listed session', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, [], dashLiveItem({individual_enumeration: ''})); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+});
+
+test('Rosary home keeps the prayer home when a listed enumeration flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, [], dashLiveItem({}, ['individual_enumeration'])); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty participants flag on a listed session', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, [], dashLiveItem({participants: ''})); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+});
+
+test('Rosary home keeps the prayer home when a listed participants flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, [], dashLiveItem({}, ['participants'])); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty participant names flag on a listed session', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, [], dashLiveItem({participant_names: ''})); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+});
+
+test('Rosary home keeps the prayer home when a listed participant names flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, [], dashLiveItem({}, ['participant_names'])); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty hardware flag on a listed session', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, [], dashLiveItem({hardware: ''})); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+});
+
+test('Rosary home keeps the prayer home when a listed hardware flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listLiveSessions() { return dashLive({}, [], dashLiveItem({}, ['hardware'])); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty reminder email flag', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder({live_email: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+});
+
+test('Rosary home keeps the prayer home when the reminder email flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder({}, ['live_email']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty reminder delivery flag', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder({delivery_guaranteed: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+});
+
+test('Rosary home keeps the prayer home when the reminder delivery flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder({}, ['delivery_guaranteed']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty device hardware flag', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listDevices() { return deviceEnvelope({hardware: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary home keeps the prayer home when the device hardware flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listDevices() { return deviceEnvelope({}, ['hardware']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty device lighting flag', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listDevices() { return deviceEnvelope({lighting: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary home keeps the prayer home when the device lighting flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listDevices() { return deviceEnvelope({}, ['lighting']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty device illumination flag', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listDevices() { return deviceEnvelope({illuminated: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary home keeps the prayer home when the device illumination flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listDevices() { return deviceEnvelope({}, ['illuminated']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty group hardware flag', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listDevices() { return deviceEnvelope(); },
+    async listGroups() { return groupEnvelope({hardware: ''}); },
+    async listOpenGroups() { return groupEnvelope(); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+});
+
+test('Rosary home keeps the prayer home when the group hardware flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listDevices() { return deviceEnvelope(); },
+    async listGroups() { return groupEnvelope({}, ['hardware']); },
+    async listOpenGroups() { return groupEnvelope(); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary home refuses an empty open group hardware flag', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listDevices() { return deviceEnvelope(); },
+    async listGroups() { return groupEnvelope(); },
+    async listOpenGroups() { return groupEnvelope({hardware: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+});
+
+test('Rosary home keeps the prayer home when the open group hardware flag is omitted', async () => {
+  const {done} = await dashboardCase({
+    async getReminders() { return homeReminder(); },
+    async listDevices() { return deviceEnvelope(); },
+    async listGroups() { return groupEnvelope(); },
+    async listOpenGroups() { return groupEnvelope({}, ['hardware']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer home/i);
+});
+
+test('Rosary live list refuses an empty hardware flag on a listed session', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem({hardware: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary live list keeps the sessions when a listed hardware flag is omitted', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem()});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live list refuses an empty crucifix count on a listed session', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem({crucifix_counts: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary live list keeps the sessions when a listed crucifix count is omitted', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem()});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary live list refuses an empty email flag on a listed session', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem({live_email: ''})});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /individual enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary live list keeps the sessions when a listed email flag is omitted', async () => {
+  const {done, reads} = await liveListCase({item: liveListItem()});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer/i);
+  assert.equal(reads, 1);
 });
 
 test('Rosary device notice inspect refuses an empty email flag', async () => {

@@ -81721,6 +81721,58 @@ test('Offertory home clear list refuses a different account', async () => {
   assert.equal(lists, 1);
 });
 
+test('Offertory home clear home refuses an empty account', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async clearHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: null, privacy_visibility: 'PRIVATE', grants_staff_access: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: '', home_parish_id: null, privacy_visibility: 'PRIVATE'};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: 'member-aaaaaaaa', items: [{parish_id: 'parish-aaaaaaaa'}]};
+      }
+    }
+  });
+  const cleared = shell.clearHomeParish();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cleared;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(lists, 0);
+});
+
+test('Offertory home clear home keeps the account when the account is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async clearHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: null, privacy_visibility: 'PRIVATE', grants_staff_access: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {home_parish_id: null, privacy_visibility: 'PRIVATE'};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: 'member-aaaaaaaa', items: [{parish_id: 'parish-aaaaaaaa'}]};
+      }
+    }
+  });
+  const done = await shell.clearHomeParish();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish cleared/i);
+  assert.equal(lists, 1);
+});
+
 test('Offertory home clear home refuses a different account', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

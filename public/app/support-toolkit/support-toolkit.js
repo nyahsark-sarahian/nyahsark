@@ -159,6 +159,27 @@ async function loadSupportToolkit() {
   if (query.get('support_request_id')) await showRequest(query.get('support_request_id'));
 }
 
+document.getElementById('toolkit-resource-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('toolkit-resource-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/support-toolkit/resources/open?status=PUBLISHED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => ['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(item?.status) && item?.status === 'PUBLISHED' && ['PRAYER', 'SCRIPTURE', 'SAFETY', 'CONTACT', 'OTHER'].includes(item?.resource_kind) && (item?.discreet_mode === true || item?.discreet_mode === false) && item?.safety_guaranteed === false && item?.anonymity_promised === false && item?.dispatch_promised === false && item?.law_evasion === false && item?.can_publish === false && item?.public === false && item?.emergency_dispatch === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible toolkit resources keep the title hidden.'
+        : (payload?.error || 'Visible toolkit resources could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('toolkit-resource-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

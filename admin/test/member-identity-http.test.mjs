@@ -36325,6 +36325,23 @@ test('recorded toolkit resource is read after the resource POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await resourceTotal(), 0);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyResourceOpen = await call(env, '/api/app/support-toolkit/resources/open', {token: login.payload.token});
+  assert.equal(emptyResourceOpen.response.status, 200);
+  assert.equal(emptyResourceOpen.payload.items.length, 0);
+  assert.equal(emptyResourceOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyResourceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyResourceOpen.payload.faith_inferred, false);
+  assert.equal(emptyResourceOpen.payload.live_email_sent, false);
+  assert.equal(emptyResourceOpen.payload.payment_executed, false);
+  assert.equal(emptyResourceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/support-toolkit/resources', {
     method: 'POST',
     token: login.payload.token,
@@ -36392,6 +36409,28 @@ test('recorded toolkit resource is read after the resource POST', async () => {
   assert.equal(command.payload.discreet_mode, false);
   assert.equal(command.payload.safety_guaranteed, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const resourceOpen = await call(env, '/api/app/support-toolkit/resources/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(resourceOpen.response.status, 200);
+  assert.equal(resourceOpen.payload.items.length, 1);
+  assert.equal(resourceOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.resource_kind === 'OTHER' && item.discreet_mode === false && item.safety_guaranteed === false && item.anonymity_promised === false && item.dispatch_promised === false && item.law_evasion === false && item.can_publish === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const resourceOpenText = JSON.stringify(resourceOpen.payload);
+  assert.equal(resourceOpenText.includes('Sandbox resource'), false);
+  assert.equal(resourceOpenText.includes('Sandbox summary'), false);
+  assert.equal(resourceOpenText.includes('sandbox-resource'), false);
+  assert.equal(resourceOpenText.includes('pct-res-'), false);
+  assert.equal((await call(env, '/api/app/support-toolkit/resources/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingResources = await call(env, '/api/app/support-toolkit/resources', {token: login.payload.token});
+  const existingResourceText = JSON.stringify(existingResources.payload);
+  assert.equal(existingResourceText.includes('Sandbox resource'), true);
+  assert.equal(existingResourceText.includes('sandbox-resource'), true);
+  assert.equal(existingResourceText.includes('OTHER'), true);
+  assert.equal(existingResourceText.includes('pct-res-'), true);
+  assert.equal(resourceOpen.payload.identity_verification.enabled, false);
+  assert.equal(resourceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(resourceOpen.payload.faith_inferred, false);
+  assert.equal(resourceOpen.payload.live_email_sent, false);
+  assert.equal(resourceOpen.payload.payment_executed, false);
+  assert.equal(resourceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded cyber guidance is read after the guidance POST', async () => {

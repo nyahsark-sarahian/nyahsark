@@ -23000,6 +23000,22 @@ test('recorded disability accommodation request is read after the request POST',
   });
   assert.equal(outsiderPost.response.status, 403);
   assert.equal(await requestTotal(), 0);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/open', {token: outsiderLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/open?status=SUBMITTED&status=IN_REVIEW', {token: login.payload.token})).response.status, 404);
+  const emptyRequestOpen = await call(env, '/api/app/disability-accommodation/requests/open', {token: login.payload.token});
+  assert.equal(emptyRequestOpen.response.status, 200);
+  assert.equal(emptyRequestOpen.payload.items.length, 0);
+  assert.equal(emptyRequestOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyRequestOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyRequestOpen.payload.faith_inferred, false);
+  assert.equal(emptyRequestOpen.payload.live_email_sent, false);
+  assert.equal(emptyRequestOpen.payload.payment_executed, false);
+  assert.equal(emptyRequestOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const holder = await call(env, '/api/app/members', {
     method: 'POST',
     token: login.payload.token,
@@ -23121,6 +23137,26 @@ test('recorded disability accommodation request is read after the request POST',
   assert.equal(command.payload.ai_decision, false);
   assert.equal(command.payload.diagnosis_captured, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox summary'), false);
+  const requestOpen = await call(env, '/api/app/disability-accommodation/requests/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(requestOpen.response.status, 200);
+  assert.equal(requestOpen.payload.items.length, 2);
+  assert.equal(requestOpen.payload.items.every((item) => item.status === 'SUBMITTED' && item.ai_decision === false && item.diagnosis_captured === false && item.diagnosis_inferred === false && item.teaching_authority === false && item.dispatch_promised === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.private === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const requestOpenText = JSON.stringify(requestOpen.payload);
+  assert.equal(requestOpenText.includes('Sandbox summary'), false);
+  assert.equal(requestOpenText.includes('Holder summary stays hidden'), false);
+  assert.equal(requestOpenText.includes('Outsider summary stays hidden'), false);
+  assert.equal(requestOpenText.includes('acc-req-'), false);
+  assert.equal(requestOpenText.includes('acc-prf-'), false);
+  assert.equal(requestOpenText.includes('dacr-org-0001'), false);
+  assert.equal((await call(env, '/api/app/disability-accommodation/requests/open?status=IN_REVIEW', {token: login.payload.token})).payload.items.length, 0);
+  const existingRequests = await call(env, '/api/app/disability-accommodation/requests', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingRequests.payload).includes('acc-req-'), true);
+  assert.equal(requestOpen.payload.identity_verification.enabled, false);
+  assert.equal(requestOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(requestOpen.payload.faith_inferred, false);
+  assert.equal(requestOpen.payload.live_email_sent, false);
+  assert.equal(requestOpen.payload.payment_executed, false);
+  assert.equal(requestOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const stored = await env.DB.prepare(
     `SELECT result_json FROM disability_accommodation_commands WHERE request_id=? AND action='SUBMIT_REQUEST'`
   ).bind('dacr-art-http1').first();

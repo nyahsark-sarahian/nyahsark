@@ -3290,6 +3290,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.live_payment_executed || payload.merge_performed || payload.hebrew_goods_invented) {
       throw new Error('Native app refused website cart stock.');
     }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website cart stock.');
+    }
+    if (payload.merge_performed === '') {
+      throw new Error('Native app refused website cart stock.');
+    }
+    if (payload.hebrew_goods_invented === '') {
+      throw new Error('Native app refused website cart stock.');
+    }
+    const cartItems = Array.isArray(payload.items) ? payload.items : [];
+    if (cartItems.some((item) => item?.live_payment_executed || item?.merge_performed || item?.hebrew_goods_invented)) {
+      throw new Error('Native app refused website cart stock.');
+    }
+    if (cartItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website cart stock.');
+    }
+    if (cartItems.some((item) => item?.merge_performed === '')) {
+      throw new Error('Native app refused website cart stock.');
+    }
+    if (cartItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused website cart stock.');
+    }
     return {route: 'cart-controls', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-orders') {

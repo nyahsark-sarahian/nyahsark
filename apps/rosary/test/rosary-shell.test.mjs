@@ -2202,6 +2202,117 @@ test('Rosary artisan selling keeps the overlay when a selling row classification
   assert.match(done.status, /Independent artisan selling is not on this native app/i);
 });
 
+function cartControlRow(overrides = {}, omit = []) {
+  const row = {
+    cart_id: 'cart-aaaaaaaa',
+    live_payment_executed: false,
+    merge_performed: false,
+    hebrew_goods_invented: false,
+    reserved_units: 0,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function cartControlPayload(overrides = {}, omit = [], item = cartControlRow()) {
+  const row = {
+    items: item ? [item] : [],
+    live_payment_executed: false,
+    merge_performed: false,
+    hebrew_goods_invented: false,
+    reserved_units: 0,
+    website_slice: '0175',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function cartControlCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCartControls() { return payload; }
+    }
+  });
+  return shell.openCartControls();
+}
+
+test('Rosary cart controls refuse an empty payment flag', async () => {
+  const done = await cartControlCase(cartControlPayload({live_payment_executed: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website cart stock/i);
+});
+
+test('Rosary cart controls keep the overlay when the payment flag is omitted', async () => {
+  const done = await cartControlCase(cartControlPayload({}, ['live_payment_executed']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
+});
+
+test('Rosary cart controls refuse an empty merge flag', async () => {
+  const done = await cartControlCase(cartControlPayload({merge_performed: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website cart stock/i);
+});
+
+test('Rosary cart controls keep the overlay when the merge flag is omitted', async () => {
+  const done = await cartControlCase(cartControlPayload({}, ['merge_performed']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
+});
+
+test('Rosary cart controls refuse an empty Hebrew-goods flag', async () => {
+  const done = await cartControlCase(cartControlPayload({hebrew_goods_invented: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website cart stock/i);
+});
+
+test('Rosary cart controls keep the overlay when the Hebrew-goods flag is omitted', async () => {
+  const done = await cartControlCase(cartControlPayload({}, ['hebrew_goods_invented']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
+});
+
+test('Rosary cart controls refuse an empty payment flag on a cart row', async () => {
+  const done = await cartControlCase(cartControlPayload({}, [], cartControlRow({live_payment_executed: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website cart stock/i);
+});
+
+test('Rosary cart controls keep the overlay when a cart row payment flag is omitted', async () => {
+  const done = await cartControlCase(cartControlPayload({}, [], cartControlRow({}, ['live_payment_executed'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
+});
+
+test('Rosary cart controls refuse an empty merge flag on a cart row', async () => {
+  const done = await cartControlCase(cartControlPayload({}, [], cartControlRow({merge_performed: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website cart stock/i);
+});
+
+test('Rosary cart controls keep the overlay when a cart row merge flag is omitted', async () => {
+  const done = await cartControlCase(cartControlPayload({}, [], cartControlRow({}, ['merge_performed'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
+});
+
+test('Rosary cart controls refuse an empty Hebrew-goods flag on a cart row', async () => {
+  const done = await cartControlCase(cartControlPayload({}, [], cartControlRow({hebrew_goods_invented: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /website cart stock/i);
+});
+
+test('Rosary cart controls keep the overlay when a cart row Hebrew-goods flag is omitted', async () => {
+  const done = await cartControlCase(cartControlPayload({}, [], cartControlRow({}, ['hebrew_goods_invented'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Catholic cart and stock controls stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

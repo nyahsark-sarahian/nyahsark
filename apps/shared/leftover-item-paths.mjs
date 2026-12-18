@@ -710,6 +710,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/ops-health/rollback-smoke/recorded',
   '/api/app/ops-health/snapshots/command',
   '/api/app/ops-health/snapshots/recorded',
+  '/api/app/ops-health/status/flags',
   '/api/app/orders/ai-assist/capabilities',
   '/api/app/orders/ai-budget',
   '/api/app/orders/ai-budget/fail',

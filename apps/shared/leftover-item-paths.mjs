@@ -787,6 +787,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/parish-assistance/request/cancel/command',
   '/api/app/parish-assistance/request/cancel/recorded',
   '/api/app/parish-assistance/requests/command',
+  '/api/app/parish-assistance/requests/recorded',
   '/api/app/password-change/audit',
   '/api/app/password-change/command',
   '/api/app/privacy/preferences/command',

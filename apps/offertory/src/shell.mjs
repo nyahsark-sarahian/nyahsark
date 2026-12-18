@@ -3093,6 +3093,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.donor_reference && matched?.donor_reference && matched.donor_reference !== created.donor_reference) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.donor_reference != null && matched?.donor_reference != null && matched.donor_reference !== created.donor_reference) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.donor_subject && listed?.donor_subject && listed.donor_subject !== created.donor_subject) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

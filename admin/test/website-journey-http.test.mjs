@@ -54460,3 +54460,77 @@ test('recorded parish assistance request is listed after the request', async () 
   assert.equal(listed.response.status, 200);
   assert.equal(JSON.stringify(listed.payload).includes('Recorded parish visit'), true);
 });
+
+test('recorded educational resource is listed after the resource request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'learn-open-buyer', role: 'BUYER', prefix: 'learn-open'});
+  const resourceTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM myworks_educational_resources'
+  ).first())?.n || 0);
+  assert.equal(await resourceTotal(), 0);
+  const empty = await call(env, '/api/app/myworks/resources/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/resources/open', {token: buyer.token})).response.status, 403);
+  const created = await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'mres-art-http1',
+      public_slug: 'recorded-guide',
+      title: 'Recorded parish guide',
+      summary: 'A recorded Catholic guide for members.',
+      resource_kind: 'ARTICLE'
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.resource_kind, 'ARTICLE');
+  assert.equal(await resourceTotal(), 1);
+  assert.equal((await call(env, '/api/app/myworks/resources', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'mres-buyer-art1',
+      public_slug: 'buyer-guide',
+      title: 'Buyer parish guide',
+      summary: 'A buyer guide that stays off the owner list.',
+      resource_kind: 'GUIDE'
+    }
+  })).response.status, 403);
+  const open = await call(env, '/api/app/myworks/resources/open?resource_kind=ARTICLE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].resource_kind, 'ARTICLE');
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].media_attached, false);
+  assert.equal(open.payload.items[0].doctrine_answered, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.payload.resource_id), false);
+  assert.equal(hidden.includes('recorded-guide'), false);
+  assert.equal(hidden.includes('Recorded parish guide'), false);
+  assert.equal(hidden.includes('myw-edu-'), false);
+  assert.equal(hidden.includes('A recorded Catholic guide'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const guide = await call(env, '/api/app/myworks/resources/open?resource_kind=GUIDE', {token: ownerToken});
+  assert.equal(guide.response.status, 200);
+  assert.equal(guide.payload.items.length, 0);
+  const video = await call(env, '/api/app/myworks/resources/open?resource_kind=VIDEO', {token: ownerToken});
+  assert.equal(video.response.status, 200);
+  assert.equal(video.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/resources/open?resource_kind=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/resources/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/resources/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/resources/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  const listed = await call(env, '/api/app/myworks/resources', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('Recorded parish guide'), true);
+});

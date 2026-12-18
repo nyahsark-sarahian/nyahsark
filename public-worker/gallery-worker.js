@@ -869,6 +869,7 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/request/cancel/command': ['GET'],
       '/api/app/myworks/intentions': ['GET', 'POST'],
       '/api/app/myworks/intentions/command': ['GET'],
+      '/api/app/myworks/resources/open': ['GET'],
       '/api/app/myworks/resources': ['GET', 'POST'],
       '/api/app/myworks/resources/command': ['GET'],
       '/api/app/myworks/resources/recorded': ['GET'],
@@ -2716,6 +2717,14 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     const values = singleValues(new Set(['request_id']));
     const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
     return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
+  }
+  if (pathname === '/api/app/myworks/resources/open') {
+    const kind = params.get('resource_kind');
+    if (params.getAll('resource_kind').length > 1) return null;
+    if (kind && !['ARTICLE', 'VIDEO', 'AUDIO', 'GUIDE'].includes(kind)) return null;
+    if ([...params.keys()].some((key) => key !== 'resource_kind')) return null;
+    if (!kind) return '';
+    return `?resource_kind=${encodeURIComponent(kind)}`;
   }
   if (pathname === '/api/app/myworks/resources/recorded') {
     const values = singleValues(new Set(['request_id']));

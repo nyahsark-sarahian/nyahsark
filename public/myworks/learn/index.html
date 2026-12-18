@@ -46,6 +46,21 @@
       <button class="button" type="submit">Publish guide</button>
       <p id="resource-status" role="status"></p>
     </form>
+    <form id="learn-resource-open-read-form" class="panel">
+      <h2>List visible guides</h2>
+      <p>Owner only. Lists stored published guides. The title, the summary, and the slug stay hidden. No media is attached and no doctrine is answered. Live email stays off. Payments stay off.</p>
+      <label>Kind
+        <select name="resource_kind">
+          <option value="">Any stored kind</option>
+          <option value="ARTICLE">Article</option>
+          <option value="VIDEO">Video</option>
+          <option value="AUDIO">Audio</option>
+          <option value="GUIDE">Guide</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List guides</button>
+      <p id="learn-resource-open-status" role="status"></p>
+    </form>
     <form id="learn-resource-recorded-read-form" class="panel">
       <h2>Read a stored guide</h2>
       <p>Owner only. Reads the stored published guide. The title, the summary, and the slug stay hidden. No media is attached and no doctrine is answered.</p>

@@ -1,5 +1,26 @@
 import {authorizedJson, requestId, requireSession} from '../../app/journey.js';
 
+document.getElementById('learn-resource-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('learn-resource-open-status');
+  button.disabled = true;
+  try {
+    const kind = form.elements.resource_kind.value;
+    const query = kind ? `?resource_kind=${encodeURIComponent(kind)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/myworks/resources/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored guides listed. The title, the summary, and the slug stay hidden. No media is attached and no doctrine is answered.'
+        : (payload?.error || 'Stored guides could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 function paint(message) {
   const status = document.getElementById('resource-status');
   if (status) status.textContent = message;

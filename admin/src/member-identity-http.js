@@ -1154,6 +1154,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/myworks/intentions',
   '/api/app/myworks/intentions/command',
   '/api/app/myworks/intention',
+  '/api/app/myworks/resources/open',
   '/api/app/myworks/resources',
   '/api/app/myworks/resources/command',
   '/api/app/myworks/resources/recorded',
@@ -2658,6 +2659,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/request/cancel/command',
   '/api/app/myworks/intentions/command',
   '/api/app/myworks/intention',
+  '/api/app/myworks/resources/open',
   '/api/app/myworks/resources/command',
   '/api/app/myworks/resources/recorded',
   '/api/app/myworks/churches',
@@ -7735,6 +7737,57 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/resources/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['resource_kind', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const kinds = new Set(['ARTICLE', 'VIDEO', 'AUDIO', 'GUIDE']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const resourceKind = url.searchParams.get('resource_kind');
+    if (url.searchParams.getAll('resource_kind').length > 1) throw new HttpError(404, 'Not found');
+    if (resourceKind && !kinds.has(resourceKind)) throw new HttpError(400, 'Resource kind is invalid');
+    const listed = await listMyWorksEducationalResources(env.DB);
+    const items = (listed.items || [])
+      .filter((item) => !resourceKind || item.resource_kind === resourceKind)
+      .map((item) => ({
+        resource_kind: item.resource_kind,
+        faith_scope: 'CATHOLIC',
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email_sent: false,
+        payment_executed: false,
+        media_attached: false,
+        doctrine_answered: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_scope: 'CATHOLIC',
+      media_attached: false,
+      doctrine_answered: false,
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/myworks/resources') {
     if (url.search) throw new HttpError(404, 'Not found');

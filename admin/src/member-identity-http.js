@@ -960,6 +960,7 @@ import {listClergyCalendarOffers} from './clergy-administrative-assistant-servic
 import {listArtisanScheduleChanges} from './artisan-schedule-service.js';
 import {listVaultArchives} from './vault-archive-service.js';
 import {listHeritageNeedTransitions} from './catholic-heritage-preservation-service.js';
+import {listArchiveVerificationReviews} from './ecclesiastical-archive-verification-service.js';
 import {listEvangelResearchPackets} from './catholic-evangelization-assistant-service.js';
 import {listSafeguardingReferrals} from './safeguarding-service.js';
 import {listClergyCorrespondenceDrafts} from './clergy-administrative-assistant-service.js';
@@ -2314,6 +2315,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/archive-verification/segments/recorded',
   '/api/app/archive-verification/segment',
   '/api/app/archive-verification/verify',
+  '/api/app/archive-verification/reviews/open',
   '/api/app/archive-verification/verify/command',
   '/api/app/archive-verification/review',
   '/api/app/archive-verification/inconsistencies',
@@ -3697,6 +3699,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/archive-verification/segments/open',
   '/api/app/archive-verification/segments/command',
   '/api/app/archive-verification/segments/recorded',
+  '/api/app/archive-verification/reviews/open',
   '/api/app/archive-verification/verify/command',
   '/api/app/archive-verification/inconsistencies/open',
   '/api/app/archive-verification/inconsistencies/command',
@@ -55345,6 +55348,54 @@ async function dispatchMember(request, env, url) {
       env.DB, principal, url.searchParams.get('review_id'),
       url.searchParams.get('storefront_key') || url.searchParams.get('storefront')
     ), 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/reviews/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['RECORDED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listArchiveVerificationReviews(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/archive-verification/verify/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

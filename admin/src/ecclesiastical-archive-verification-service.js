@@ -333,6 +333,30 @@ export async function verifyTranscriptionSegment(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listArchiveVerificationReviews(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Transcription verification is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,subject_id,reviewer_subject,decision,rationale,status
+     FROM archive_verification_reviews
+     WHERE reviewer_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      review_id: row.id,
+      subject_id: row.subject_id,
+      reviewer_subject: row.reviewer_subject,
+      decision: row.decision,
+      rationale: row.rationale,
+      status: row.status
+    }))
+  };
+}
+
 export async function createArchiveInconsistency(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Archive inconsistencies are temporarily unavailable');

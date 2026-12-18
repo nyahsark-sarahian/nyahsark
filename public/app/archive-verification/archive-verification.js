@@ -450,6 +450,27 @@ document.getElementById('segment-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('archive-review-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('archive-review-open-status');
+  button.disabled = true;
+  try {
+    const reviewStatus = form.elements.status.value;
+    const query = reviewStatus ? `?status=${encodeURIComponent(reviewStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/archive-verification/reviews/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored verification reviews listed. The rationale stays hidden.'
+        : (payload?.error || 'Stored verification reviews could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('verify-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

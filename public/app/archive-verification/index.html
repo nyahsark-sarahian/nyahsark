@@ -185,6 +185,18 @@
       </label>
       <button class="button" type="submit">Verify transcription</button>
     </form>
+    <form id="archive-review-open-read-form" class="panel">
+      <h2>List visible verification reviews</h2>
+      <p>Owner only. Lists stored recorded verification reviews. The rationale stays hidden. The review stays recorded. The segment stays human verified. Nothing is published. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="RECORDED">Recorded</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List recorded reviews</button>
+      <p id="archive-review-open-status" role="status"></p>
+    </form>
     <form id="verify-command-read-form" class="panel">
       <label>Verification request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

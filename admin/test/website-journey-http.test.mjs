@@ -79,6 +79,7 @@ import {offerClergyAppointmentTime} from '../src/clergy-administrative-assistant
 import {requestArtisanScheduleChange} from '../src/artisan-schedule-service.js';
 import {archiveVaultDocument} from '../src/vault-archive-service.js';
 import {transitionPreservationNeed} from '../src/catholic-heritage-preservation-service.js';
+import {verifyTranscriptionSegment} from '../src/ecclesiastical-archive-verification-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -61075,4 +61076,89 @@ test('triaged heritage need transition is listed after the transition', async ()
   assert.equal((await call(env, '/api/app/heritage-preservation/transitions/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/heritage-preservation/transitions/open?status=TRIAGED&status=BLOCKED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/heritage-preservation/transitions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded archive verification review is listed after the review', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'av-buyer', role: 'BUYER', prefix: 'av-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const reviewTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM archive_verification_reviews'
+  ).first())?.n || 0);
+  assert.equal(await reviewTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO ecclesiastical_archives(
+      id,public_slug,title,holding_summary,status,faith_scope,content_hash
+    ) VALUES('eav-arc-rev1','chapel-bench-archive','Chapel bench archive','Local bench holding','ACTIVE','CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO archive_documents(
+      id,archive_id,public_reference,title,provenance_summary,access_class,status,version,source_image_hash,faith_scope,content_hash
+    ) VALUES('eav-doc-rev1','eav-arc-rev1','bench-ref','Local bench document','Local bench provenance','RESTRICTED','DRAFT',1,?,'CATHOLIC',?)`
+  ).bind(hash, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO transcription_segments(
+      id,document_id,region_label,method_label,text_summary,uncertainty_note,source_image_hash,status,version,faith_scope,content_hash
+    ) VALUES('eav-seg-rev1','eav-doc-rev1','folio','HUMAN','Local bench text','Local bench uncertainty',?,'DRAFT',1,'CATHOLIC',?)`
+  ).bind(hash, hash).run();
+  const empty = await call(env, '/api/app/archive-verification/reviews/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/archive-verification/reviews/open', {token: buyer.token})).response.status, 403);
+  const created = await verifyTranscriptionSegment(env.DB, {
+    requestId: 'eav-open-http1',
+    segmentId: 'eav-seg-rev1',
+    humanVerified: true,
+    rationale: 'Local bench rationale'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'HUMAN_VERIFIED');
+  assert.equal(created.decision, 'VERIFY');
+  assert.equal(await reviewTotal(), 1);
+  const segment = await env.DB.prepare(
+    'SELECT status, version FROM transcription_segments WHERE id=?'
+  ).bind('eav-seg-rev1').first();
+  assert.equal(segment.status, 'HUMAN_VERIFIED');
+  assert.equal(Number(segment.version), 2);
+  const open = await call(env, '/api/app/archive-verification/reviews/open?status=RECORDED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'RECORDED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO archive_verification_reviews(
+      id,subject_type,subject_id,reviewer_subject,decision,rationale,status,faith_scope,content_hash
+    ) VALUES('eav-rev-oth1','SEGMENT','eav-seg-rev1','other-eav-1','VERIFY','Other bench rationale','RECORDED','CATHOLIC',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/archive-verification/reviews/open?status=RECORDED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.review_id), false);
+  assert.equal(hidden.includes('eav-seg-rev1'), false);
+  assert.equal(hidden.includes('Local bench rationale'), false);
+  assert.equal(hidden.includes('Local bench text'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT rationale, status, decision FROM archive_verification_reviews WHERE id=?'
+  ).bind(created.review_id).first();
+  assert.equal(stored.rationale, 'Local bench rationale');
+  assert.equal(stored.status, 'RECORDED');
+  assert.equal(stored.decision, 'VERIFY');
+  const document = await env.DB.prepare(
+    'SELECT status, access_class FROM archive_documents WHERE id=?'
+  ).bind('eav-doc-rev1').first();
+  assert.equal(document.status, 'DRAFT');
+  assert.equal(document.access_class, 'RESTRICTED');
+  assert.equal((await call(env, '/api/app/archive-verification/reviews/open?status=VERIFY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/reviews/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/reviews/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/reviews/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/reviews/open?status=RECORDED&status=RECORDED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/reviews/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

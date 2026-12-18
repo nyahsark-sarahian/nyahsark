@@ -2264,6 +2264,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /archive-segment-open-read-form/);
   assert.match(archive, /segment-command-read-form/);
   assert.match(archive, /verify-command-read-form/);
+  assert.match(archive, /id="archive-review-open-read-form"/);
+  assert.match(archive, /\/api\/app\/archive-verification\/reviews\/open/);
   assert.match(archive, /inconsistency-open-read-form/);
   assert.match(archive, /inconsistency-command-read-form/);
   assert.match(archive, /classify-command-read-form/);
@@ -10099,6 +10101,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(archiveSegmentRow.status, 200);
   assert.equal(new URL(observed.url).search, '?segment_id=eav-seg-segment-0000000001');
+  const eavReviewOpen = await proxyPublicRequest(request('/api/app/archive-verification/reviews/open?status=RECORDED'), env);
+  assert.equal(eavReviewOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/reviews/open');
+  assert.equal(new URL(observed.url).search, '?status=RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/reviews/open?foo=1'), env)).status, 404);
   const eavVerifyCommand = await proxyPublicRequest(request('/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001'), env);
   assert.equal(eavVerifyCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/verify/command');

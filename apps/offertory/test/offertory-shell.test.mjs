@@ -978,6 +978,112 @@ function giveParishClient(extra) {
   };
 }
 
+function giveIntentReceipt({createExtra = {}, reads}) {
+  return giveParishClient({
+    async createDonationIntent() {
+      return {
+        donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+        fund_id: 'offertory-fund-aaaaaaaa',
+        amount_cents: 1000,
+        status: 'INTENT_RECORDED',
+        visibility: 'ANONYMOUS',
+        faith_scope: 'CATHOLIC',
+        cadence: 'ONE_TIME',
+        channel: 'IN_APP',
+        currency_code: 'USD',
+        charged: false,
+        payment_attempted: false,
+        live_email: false,
+        ...createExtra
+      };
+    },
+    async getConfirmation() {
+      reads.count += 1;
+      return {
+        donor_reference: 'NA-DON-aaaaaaaaaaaaaaaaaaaaaaaa',
+        fund_id: 'offertory-fund-aaaaaaaa',
+        amount_cents: 1000,
+        status: 'RECORDED',
+        visibility: 'ANONYMOUS',
+        faith_scope: 'CATHOLIC',
+        cadence: 'ONE_TIME',
+        channel: 'IN_APP',
+        currency_code: 'USD',
+        charged: false
+      };
+    }
+  });
+}
+
+async function startGiveIntent(createExtra, reads) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: giveIntentReceipt({createExtra, reads})
+  });
+  await shell.openParish('local-sandbox');
+  shell.setAmountText('10.00');
+  return {shell, saved: shell.submitGiveIntent()};
+}
+
+test('Offertory give intent save refuses an empty cadence', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startGiveIntent({cadence: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory give intent save keeps the gift when the cadence is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startGiveIntent({cadence: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app Offertory record only/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory give intent save refuses an empty channel', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startGiveIntent({channel: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory give intent save keeps the gift when the channel is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startGiveIntent({channel: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app Offertory record only/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory give intent save refuses an empty currency', async () => {
+  const reads = {count: 0};
+  const {shell, saved} = await startGiveIntent({currency_code: ''}, reads);
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory give intent save keeps the gift when the currency is omitted', async () => {
+  const reads = {count: 0};
+  const {saved} = await startGiveIntent({currency_code: undefined}, reads);
+  const done = await saved;
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app Offertory record only/i);
+  assert.equal(reads.count, 1);
+});
+
 test('Offertory give intent save refuses an empty faith scope', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

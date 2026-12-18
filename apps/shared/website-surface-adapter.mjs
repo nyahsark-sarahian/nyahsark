@@ -6480,6 +6480,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.term_accepted || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website archive-rights terms.');
     }
+    if (payload.term_accepted === '') {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
+    const archiveTermItems = Array.isArray(payload.items) ? payload.items : [];
+    if (archiveTermItems.some((item) => item?.term_accepted || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
+    if (archiveTermItems.some((item) => item?.term_accepted === '')) {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
+    if (archiveTermItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
+    if (archiveTermItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
+    if (archiveTermItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
+    if (archiveTermItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website archive-rights terms.');
+    }
     return {route: 'website-archive-terms', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-artisan-modules') {

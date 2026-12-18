@@ -10650,6 +10650,102 @@ test('Rosary appointment findings keeps the overlay when the closed flags are fa
   assert.match(done.status, /Appointment findings stay on the website Worker/i);
 });
 
+function archiveTermRow(overrides = {}, omit = []) {
+  const row = {
+    term_id: 'term-aaaaaaaa',
+    term_accepted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function archiveTermPayload(overrides = {}, omit = [], item = archiveTermRow()) {
+  const row = {
+    items: item ? [item] : [],
+    term_accepted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function archiveTermCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArchiveRightsTerms() { return payload; }
+    }
+  });
+  return shell.openArchiveRightsTerms();
+}
+
+const archiveTermFlags = [
+  ['term_accepted', 'term'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of archiveTermFlags) {
+  test(`Rosary archive-rights terms refuses an empty ${label} flag`, async () => {
+    const done = await archiveTermCase(archiveTermPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive-rights terms/i);
+  });
+  test(`Rosary archive-rights terms keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await archiveTermCase(archiveTermPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive-rights terms stay on the website Worker/i);
+  });
+  test(`Rosary archive-rights terms refuses an empty ${label} flag on a term row`, async () => {
+    const done = await archiveTermCase(archiveTermPayload({}, [], archiveTermRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website archive-rights terms/i);
+  });
+  test(`Rosary archive-rights terms keeps the overlay when a term row ${label} flag is omitted`, async () => {
+    const done = await archiveTermCase(archiveTermPayload({}, [], archiveTermRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Archive-rights terms stay on the website Worker/i);
+  });
+}
+
+test('Rosary archive-rights terms keeps the overlay when stored bytes are zero', async () => {
+  const done = await archiveTermCase(archiveTermPayload({file_bytes_stored: 0}, [], archiveTermRow({file_bytes_stored: 0})));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Archive-rights terms stay on the website Worker/i);
+});
+
+test('Rosary archive-rights terms keeps the overlay when the closed flags are false', async () => {
+  const done = await archiveTermCase(archiveTermPayload({
+    term_accepted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], archiveTermRow({
+    term_accepted: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Archive-rights terms stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

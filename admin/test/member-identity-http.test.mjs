@@ -37213,6 +37213,23 @@ test('recorded charity comparison is read after the comparison POST', async () =
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparisons/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparisons/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparisons/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparisons/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparisons/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparisons/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparisons/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparisons/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyComparisonOpen = await call(env, '/api/app/catholic-charities/comparisons/open', {token: login.payload.token});
+  assert.equal(emptyComparisonOpen.response.status, 200);
+  assert.equal(emptyComparisonOpen.payload.items.length, 0);
+  assert.equal(emptyComparisonOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyComparisonOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyComparisonOpen.payload.faith_inferred, false);
+  assert.equal(emptyComparisonOpen.payload.live_email_sent, false);
+  assert.equal(emptyComparisonOpen.payload.payment_executed, false);
+  assert.equal(emptyComparisonOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/catholic-charities/comparisons', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -37281,6 +37298,30 @@ test('recorded charity comparison is read after the comparison POST', async () =
   assert.equal(command.payload.faith_scope, 'CATHOLIC');
   assert.equal(command.payload.aid_promised, false);
   assert.equal(JSON.stringify(command.payload).includes('Alpha charity'), false);
+  const comparisonOpen = await call(env, '/api/app/catholic-charities/comparisons/open', {token: login.payload.token});
+  assert.equal(comparisonOpen.response.status, 200);
+  assert.equal(comparisonOpen.payload.items.length, 1);
+  assert.equal(comparisonOpen.payload.items.every((item) => item.charity_count === 2 && item.aid_promised === false && item.eligibility_guaranteed === false && item.donation_processed === false && item.payments_enabled === false && item.dispatch_promised === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const comparisonOpenText = JSON.stringify(comparisonOpen.payload);
+  assert.equal(comparisonOpenText.includes('Alpha charity'), false);
+  assert.equal(comparisonOpenText.includes('Beta charity'), false);
+  assert.equal(comparisonOpenText.includes('Alpha mission'), false);
+  assert.equal(comparisonOpenText.includes('sandbox-alpha'), false);
+  assert.equal(comparisonOpenText.includes('sandbox-beta'), false);
+  assert.equal(comparisonOpenText.includes('chn-cmp-'), false);
+  assert.equal(comparisonOpenText.includes('chn-chr-'), false);
+  assert.equal((await call(env, '/api/app/catholic-charities/comparisons/open?status=PUBLISHED', {token: login.payload.token})).payload.items.length, 0);
+  const existingComparisons = await call(env, '/api/app/catholic-charities/comparisons', {token: login.payload.token});
+  const existingComparisonText = JSON.stringify(existingComparisons.payload);
+  assert.equal(existingComparisonText.includes('Alpha charity'), true);
+  assert.equal(existingComparisonText.includes('sandbox-alpha'), true);
+  assert.equal(existingComparisonText.includes('chn-cmp-'), true);
+  assert.equal(comparisonOpen.payload.identity_verification.enabled, false);
+  assert.equal(comparisonOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(comparisonOpen.payload.faith_inferred, false);
+  assert.equal(comparisonOpen.payload.live_email_sent, false);
+  assert.equal(comparisonOpen.payload.payment_executed, false);
+  assert.equal(comparisonOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded charity program is read after the program POST', async () => {

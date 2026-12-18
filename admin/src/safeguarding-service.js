@@ -277,3 +277,27 @@ export async function recordSafeguardingReferral(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listSafeguardingReferrals(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Safeguarding referrals are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,report_id,referred_by_subject,partner_label,referral_note,status
+     FROM safeguarding_referrals
+     WHERE referred_by_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      referral_id: row.id,
+      report_id: row.report_id,
+      referred_by_subject: row.referred_by_subject,
+      partner_label: row.partner_label,
+      referral_note: row.referral_note,
+      status: row.status
+    }))
+  };
+}

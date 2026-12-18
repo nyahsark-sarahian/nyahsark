@@ -72,6 +72,7 @@ import {createMyWorksTestimony} from '../src/myworks-learn-service.js';
 import {createMyWorksParticipatingChurch} from '../src/myworks-church-service.js';
 import {recordSeminaryFormationReview} from '../src/seminary-formation-companion-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
+import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {grantOffertoryParishPublisher} from '../src/offertory-parish-content-moderation-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -60101,4 +60102,83 @@ test('recorded research packet is listed after the packet', async () => {
   assert.equal((await call(env, '/api/app/evangelization/packets/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/evangelization/packets/open?status=READY_FOR_REVIEW&status=DRAFT', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/evangelization/packets/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded safeguarding referral is listed after the referral', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'sg-buyer', role: 'BUYER', prefix: 'sg-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const tokenHash = 'cd'.repeat(32);
+  const referralTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM safeguarding_referrals'
+  ).first())?.n || 0);
+  assert.equal(await referralTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO safeguarding_reports(
+      id,status_token_hash,anonymous_allowed,jurisdiction_code,concern_category,
+      immediate_danger_indicated,concern_summary,safe_contact,consent_version,status,faith_scope,content_hash
+    ) VALUES('safe-rpt-ref1',?,1,'US','OTHER',0,'Local bench concern','','local-1','RECEIVED','CATHOLIC',?)`
+  ).bind(tokenHash, hash).run();
+  const empty = await call(env, '/api/app/safeguarding/referrals/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.emergency_dispatch, false);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/open', {token: buyer.token})).response.status, 403);
+  const created = await recordSafeguardingReferral(env.DB, {
+    requestId: 'referral-open-http1',
+    reportId: 'safe-rpt-ref1',
+    partnerLabel: 'Local bench partner',
+    referralNote: 'Local bench referral note'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'SENT_QUEUED');
+  assert.equal(created.ai_triage, false);
+  assert.equal(await referralTotal(), 1);
+  const report = await env.DB.prepare(
+    'SELECT status, immediate_danger_indicated FROM safeguarding_reports WHERE id=?'
+  ).bind('safe-rpt-ref1').first();
+  assert.equal(report.status, 'REFERRED');
+  assert.equal(Number(report.immediate_danger_indicated), 0);
+  const open = await call(env, '/api/app/safeguarding/referrals/open?status=SENT_QUEUED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'SENT_QUEUED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO safeguarding_referrals(
+      id,report_id,referred_by_subject,partner_label,referral_note,status,faith_scope,content_hash
+    ) VALUES('safe-ref-other1','safe-rpt-ref1','other-safe-1','Other bench partner','Other bench note','SENT_QUEUED','CATHOLIC',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/safeguarding/referrals/open?status=SENT_QUEUED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.referral_id), false);
+  assert.equal(hidden.includes('safe-rpt-ref1'), false);
+  assert.equal(hidden.includes('Local bench partner'), false);
+  assert.equal(hidden.includes('Local bench referral note'), false);
+  assert.equal(hidden.includes('Other bench partner'), false);
+  assert.equal(hidden.includes('Other bench note'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT referral_note, status FROM safeguarding_referrals WHERE id=?'
+  ).bind(created.referral_id).first();
+  assert.equal(stored.referral_note, 'Local bench referral note');
+  assert.equal(stored.status, 'SENT_QUEUED');
+  const recorded = await call(env, '/api/app/safeguarding/referrals/open?status=RECORDED', {token: ownerToken});
+  assert.equal(recorded.response.status, 200);
+  assert.equal(recorded.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/open?status=SENT_QUEUED&status=RECORDED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/safeguarding/referrals/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });

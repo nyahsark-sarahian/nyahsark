@@ -367,6 +367,27 @@ document.getElementById('publish-resource-form')?.addEventListener('submit', asy
   }
 });
 
+document.getElementById('safeguarding-referral-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('safeguarding-referral-open-status');
+  button.disabled = true;
+  try {
+    const referralStatus = form.elements.status.value;
+    const query = referralStatus ? `?status=${encodeURIComponent(referralStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/safeguarding/referrals/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored safeguarding referrals listed. The partner and the note stay hidden.'
+        : (payload?.error || 'Stored safeguarding referrals could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('referral-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

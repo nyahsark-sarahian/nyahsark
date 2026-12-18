@@ -155,6 +155,20 @@
       </label>
       <button class="button" type="submit">Record referral</button>
     </form>
+    <form id="safeguarding-referral-open-read-form" class="panel">
+      <h2>List visible safeguarding referrals</h2>
+      <p>Owner only. Lists stored queued referrals. The partner and the note stay hidden. The report is referred. No partner is contacted. Live email stays off. Emergency dispatch stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="RECORDED">Recorded</option>
+          <option value="SENT_QUEUED">Queued</option>
+          <option value="WITHDRAWN">Withdrawn</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List queued referrals</button>
+      <p id="safeguarding-referral-open-status" role="status"></p>
+    </form>
     <form id="referral-command-read-form" class="panel">
       <h2>Read a safeguarding referral command</h2>
       <p>Owner only. Reads a sandbox referral that was already recorded. A report and a resource stay off this read. The referral list stays a list. The referral, report, partner, note, and account stay hidden. AI triage stays off. No file is uploaded. Live storage stays off. Emergency dispatch stays off. Live email stays off. Live KYC stays off. Payments stay off. Nothing is marked paid. Faith is not inferred.</p>

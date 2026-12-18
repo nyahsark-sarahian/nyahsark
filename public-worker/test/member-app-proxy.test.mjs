@@ -1749,6 +1749,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(safeguarding, /\/api\/app\/safeguarding\/resource/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/referrals/);
   assert.match(safeguarding, /referral-command-read-form/);
+  assert.match(safeguarding, /id="safeguarding-referral-open-read-form"/);
+  assert.match(safeguarding, /\/api\/app\/safeguarding\/referrals\/open/);
   assert.match(safeguarding, /\/api\/app\/safeguarding\/referral/);
   assert.match(safeguarding, /If anyone is in immediate danger, contact local emergency services now/);
   assert.match(safeguarding, /data-app-state="empty"/);
@@ -6826,6 +6828,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const safeguardingReferralOpen = await proxyPublicRequest(request('/api/app/safeguarding/referrals/open?status=SENT_QUEUED'), env);
+  assert.equal(safeguardingReferralOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/safeguarding/referrals/open');
+  assert.equal(new URL(observed.url).search, '?status=SENT_QUEUED');
+  assert.equal((await proxyPublicRequest(request('/api/app/safeguarding/referrals/open?foo=1'), env)).status, 404);
   const safeguardingReferralCommand = await proxyPublicRequest(
     request('/api/app/safeguarding/referrals/command?request_id=http-safe-ref-0000002'),
     env

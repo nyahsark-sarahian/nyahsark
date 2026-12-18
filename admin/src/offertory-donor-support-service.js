@@ -307,3 +307,32 @@ export async function resolveOffertoryDonorSupportCase(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listOffertoryDonorSupportCases(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Offertory donor support is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,account_subject,category,subject_summary,details_summary,status,donation_reference,financial_record_erased,live_email_sent
+     FROM offertory_donor_support_cases
+     WHERE account_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    financial_record_erased: false,
+    live_email_sent: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      case_id: row.id,
+      account_subject: row.account_subject,
+      category: row.category,
+      subject_summary: row.subject_summary,
+      details_summary: row.details_summary,
+      status: row.status,
+      donation_reference: row.donation_reference,
+      financial_record_erased: Number(row.financial_record_erased) === 1,
+      live_email_sent: Number(row.live_email_sent) === 1
+    }))
+  };
+}

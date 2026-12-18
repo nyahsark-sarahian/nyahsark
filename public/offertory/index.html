@@ -97,6 +97,21 @@
       <button class="button" type="submit">List donation intents</button>
       <p id="donation-intent-open-status" role="status"></p>
     </form>
+    <form id="support-case-open-read-form" class="panel">
+      <h2>List visible support cases</h2>
+      <p>Owner only. Lists support cases recorded for this account. The subject and the details stay hidden. Financial records stay in place. Live email stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="OPEN">Open</option>
+          <option value="IN_REVIEW">In review</option>
+          <option value="RESOLVED">Resolved</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List support cases</button>
+      <p id="support-case-open-status" role="status"></p>
+    </form>
     <form id="travel-visit-open-read-form" class="panel">
       <h2>List visible travel visits</h2>
       <p>Owner only. Lists this account's stored visits. The parish, the note, and the visitor stay hidden. Staff access stays off. Live email stays off. Payments stay off.</p>

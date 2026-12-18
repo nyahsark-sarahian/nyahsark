@@ -51,6 +51,7 @@ import {recordParishNotificationDelivery} from '../src/parish-assistance-notific
 import {verifyParishResponderCredential} from '../src/parish-assistance-responder-service.js';
 import {registerParishVerifiedResponder} from '../src/parish-assistance-assignment-service.js';
 import {reportArtisanPrivacyIncident} from '../src/artisan-enabling-controls-service.js';
+import {openOffertoryDonorSupportCase} from '../src/offertory-donor-support-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -57546,4 +57547,89 @@ test('recorded privacy incident is listed after the incident', async () => {
   assert.equal((await call(env, '/api/app/artisan/privacy-incidents/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/privacy-incidents/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/privacy-incidents/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded donor support case is listed after the case', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'support-buyer', role: 'BUYER', prefix: 'support-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const caseTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_donor_support_cases'
+  ).first())?.n || 0);
+  assert.equal(await caseTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/support-cases/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.financial_record_erased, false);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/offertory/support-cases/open', {token: buyer.token})).response.status, 403);
+  const created = await openOffertoryDonorSupportCase(env.DB, {
+    requestId: 'support-open-http1',
+    accountSubject: ownerSubject,
+    category: 'GENERAL',
+    subjectSummary: 'Local bench support',
+    detailsSummary: 'Local bench details'
+  }, ownerActor);
+  const buyerCase = await openOffertoryDonorSupportCase(env.DB, {
+    requestId: 'support-open-buyer1',
+    accountSubject: buyerSubject,
+    category: 'COMPLAINT',
+    subjectSummary: 'Buyer bench support',
+    detailsSummary: 'Buyer bench details'
+  }, buyerActor);
+  assert.equal(created.status, 'OPEN');
+  assert.equal(created.financial_record_erased, false);
+  assert.equal(created.live_email_sent, false);
+  assert.equal(await caseTotal(), 2);
+  const open = await call(env, '/api/app/offertory/support-cases/open?status=OPEN', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'OPEN');
+  assert.equal(open.payload.items[0].financial_record_erased, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.financial_record_erased, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.case_id), false);
+  assert.equal(hidden.includes(buyerCase.case_id), false);
+  assert.equal(hidden.includes('offsup-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('GENERAL'), false);
+  assert.equal(hidden.includes('COMPLAINT'), false);
+  assert.equal(hidden.includes('Local bench support'), false);
+  assert.equal(hidden.includes('Buyer bench support'), false);
+  assert.equal(hidden.includes('Local bench details'), false);
+  assert.equal(hidden.includes('Buyer bench details'), false);
+  const stored = await env.DB.prepare(
+    'SELECT account_subject, category, subject_summary, details_summary, status, financial_record_erased, live_email_sent FROM offertory_donor_support_cases WHERE id=?'
+  ).bind(created.case_id).first();
+  assert.equal(stored.account_subject, ownerSubject);
+  assert.equal(stored.category, 'GENERAL');
+  assert.equal(stored.subject_summary, 'Local bench support');
+  assert.equal(stored.details_summary, 'Local bench details');
+  assert.equal(stored.status, 'OPEN');
+  assert.equal(Number(stored.financial_record_erased), 0);
+  assert.equal(Number(stored.live_email_sent), 0);
+  const review = await call(env, '/api/app/offertory/support-cases/open?status=IN_REVIEW', {token: ownerToken});
+  assert.equal(review.response.status, 200);
+  assert.equal(review.payload.items.length, 0);
+  const resolved = await call(env, '/api/app/offertory/support-cases/open?status=RESOLVED', {token: ownerToken});
+  assert.equal(resolved.response.status, 200);
+  assert.equal(resolved.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/support-cases/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/support-cases/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/support-cases/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/support-cases/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

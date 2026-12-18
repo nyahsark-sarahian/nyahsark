@@ -105,6 +105,27 @@ document.getElementById('donation-intent-open-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('support-case-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const caseStatus = document.getElementById('support-case-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/support-cases/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (caseStatus) {
+      caseStatus.textContent = response.ok
+        ? 'Stored support cases listed. The subject and the details stay hidden. Financial records stay in place.'
+        : (payload?.error || 'Stored support cases could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('travel-visit-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const visitForm = event.currentTarget;

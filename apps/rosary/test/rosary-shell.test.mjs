@@ -7278,6 +7278,69 @@ test('Rosary group decline reload refuses a different group', async () => {
   assert.equal(reads, 1);
 });
 
+test('Rosary group invite refuses an empty group id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let lists = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {
+          group_id: '',
+          status: 'IN_APP_QUEUED',
+          invited_label: 'Local prayer circle',
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listGroupInvites() {
+        lists += 1;
+        return {items: [], live_email: false, hardware: false};
+      },
+      async getGroup() {
+        return {group_id: 'rosary-group-aaaaaaaa', hardware: false, live_email: false};
+      }
+    }
+  });
+  const invited = shell.inviteToGroup('rosary-group-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await invited;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(lists, 0);
+});
+
+test('Rosary group invite keeps the invite when the group id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let lists = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {
+          status: 'IN_APP_QUEUED',
+          invited_label: 'Local prayer circle',
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listGroupInvites() {
+        lists += 1;
+        return {items: [], live_email: false, hardware: false};
+      },
+      async getGroup() {
+        return {group_id: 'rosary-group-aaaaaaaa', hardware: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.inviteToGroup('rosary-group-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite queued/i);
+  assert.equal(lists, 1);
+});
+
 test('Rosary group invite refuses a different group', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
@@ -7541,6 +7604,95 @@ test('Rosary group invite refuses a different invited label', async () => {
   assert.equal(done.phase, 'error');
   assert.match(done.error, /live reminder/i);
   assert.equal(reads, 0);
+});
+
+test('Rosary group invite refuses an empty listed invited label', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {
+          invite_id: 'ros-invite-aaaaaaaa',
+          group_id: 'rosary-group-aaaaaaaa',
+          status: 'IN_APP_QUEUED',
+          invited_label: 'Local prayer circle',
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listGroupInvites() {
+        return {
+          status: 'IN_APP_QUEUED',
+          group_id: 'rosary-group-aaaaaaaa',
+          items: [{
+            invite_id: 'ros-invite-aaaaaaaa',
+            status: 'IN_APP_QUEUED',
+            invited_label: '',
+            live_email: false,
+            hardware: false
+          }],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-group-aaaaaaaa', hardware: false, live_email: false};
+      }
+    }
+  });
+  const invited = shell.inviteToGroup('rosary-group-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await invited;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary group invite keeps the invite when the listed invited label is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroupInvite() {
+        return {
+          invite_id: 'ros-invite-aaaaaaaa',
+          group_id: 'rosary-group-aaaaaaaa',
+          status: 'IN_APP_QUEUED',
+          invited_label: 'Local prayer circle',
+          live_email: false,
+          hardware: false
+        };
+      },
+      async listGroupInvites() {
+        return {
+          status: 'IN_APP_QUEUED',
+          group_id: 'rosary-group-aaaaaaaa',
+          items: [{
+            invite_id: 'ros-invite-aaaaaaaa',
+            status: 'IN_APP_QUEUED',
+            live_email: false,
+            hardware: false
+          }],
+          live_email: false,
+          hardware: false
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {group_id: 'rosary-group-aaaaaaaa', hardware: false, live_email: false};
+      }
+    }
+  });
+  const done = await shell.inviteToGroup('rosary-group-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /In-app group invite queued/i);
+  assert.equal(reads, 1);
 });
 
 test('Rosary group invite reload refuses a different invited label', async () => {

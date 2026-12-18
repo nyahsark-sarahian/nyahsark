@@ -2155,6 +2155,7 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'budget';
         budget = await client.getBudget(year);
         if (budget.charged) throw new Error('Offertory app refused a charged budget.');
+        if (budget.charged === '') throw new Error('Offertory app refused a charged budget.');
         if (budget.budget_id) {
           budget = rejectCharged(await client.getBudgetRecord(budget.budget_id));
           if (budget.charged) throw new Error('Offertory app refused a charged budget.');
@@ -3037,6 +3038,7 @@ export function createOffertoryShell({client, session} = {}) {
         route = 'budget';
         budget = await client.getBudget(resolved);
         if (budget.charged) throw new Error('Offertory app refused a charged budget.');
+        if (budget.charged === '') throw new Error('Offertory app refused a charged budget.');
         if (budget.budget_id) {
           budget = rejectCharged(await client.getBudgetRecord(budget.budget_id));
           if (budget.charged) throw new Error('Offertory app refused a charged budget.');

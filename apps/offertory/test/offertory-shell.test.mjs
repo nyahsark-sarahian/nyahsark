@@ -106277,3 +106277,57 @@ test('Offertory cancel reload keeps the event when the closed post flags are fal
   assert.equal(done.phase, 'success');
   assert.match(done.status, /labeled canceled/i);
 });
+
+function budgetRow(charged) {
+  const row = {charged: false};
+  if (charged === undefined) delete row.charged;
+  else row.charged = charged;
+  return row;
+}
+
+async function budgetCase(method, charged) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getBudget() { return budgetRow(charged); }
+    }
+  });
+  return shell[method]();
+}
+
+test('Offertory budget refuses an empty charge flag', async () => {
+  const done = await budgetCase('openBudget', '');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'budget');
+  assert.match(done.error, /charged budget/i);
+});
+
+test('Offertory budget keeps the year when the charge flag is omitted', async () => {
+  const done = await budgetCase('openBudget', undefined);
+  assert.equal(done.phase, 'empty');
+  assert.equal(done.route, 'budget');
+  assert.match(done.status, /recorded intents, not payments/i);
+});
+
+test('Offertory budget year refuses an empty charge flag', async () => {
+  const done = await budgetCase('openBudgetYear', '');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'budget');
+  assert.match(done.error, /charged budget/i);
+});
+
+test('Offertory budget year keeps the year when the charge flag is omitted', async () => {
+  const done = await budgetCase('openBudgetYear', undefined);
+  assert.equal(done.phase, 'empty');
+  assert.equal(done.route, 'budget');
+  assert.match(done.status, /recorded intents, not payments/i);
+});
+
+test('Offertory budget keeps the year when the charge flag stays false', async () => {
+  const done = await budgetCase('openBudget', false);
+  assert.equal(done.phase, 'empty');
+  assert.equal(done.route, 'budget');
+  assert.match(done.status, /settled 0.00/i);
+});

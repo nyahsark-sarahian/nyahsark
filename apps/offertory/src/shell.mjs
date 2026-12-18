@@ -4372,6 +4372,15 @@ export function createOffertoryShell({client, session} = {}) {
         if (listed.dispatch || listed.payment_fields || listed.donation_prerequisite) {
           throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
         }
+        if (listed.dispatch === '') {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        if (listed.payment_fields === '') {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
+        if (listed.donation_prerequisite === '') {
+          throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+        }
         phase = pastoralRequests.length ? 'success' : 'empty';
         status = pastoralRequests.length
           ? 'Pastoral requests. Human routing. No payment.'

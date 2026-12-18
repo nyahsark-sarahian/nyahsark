@@ -108042,3 +108042,80 @@ test('Offertory payment block keeps the block when hosted checkout is not pendin
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Nothing was charged/i);
 });
+
+async function pastoralListFlagCase(extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async listPastoralRequests() {
+        return Object.assign({
+          items: [{request_id: 'pastoral-aaaaaaaa'}],
+          dispatch: false,
+          payment_fields: false,
+          donation_prerequisite: false,
+          charged: false,
+          live_email: false
+        }, extra);
+      }
+    }
+  });
+  return shell.openPastoralList();
+}
+
+test('Offertory pastoral list refuses an empty dispatch flag', async () => {
+  const done = await pastoralListFlagCase({dispatch: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'pastoral');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+});
+
+test('Offertory pastoral list keeps human routing when the dispatch flag is omitted', async () => {
+  const done = await pastoralListFlagCase({dispatch: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Human routing/i);
+  assert.match(done.status, /No payment/i);
+});
+
+test('Offertory pastoral list keeps human routing when dispatch stays off', async () => {
+  const done = await pastoralListFlagCase({dispatch: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Human routing/i);
+});
+
+test('Offertory pastoral list refuses an empty payment-fields flag', async () => {
+  const done = await pastoralListFlagCase({payment_fields: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+});
+
+test('Offertory pastoral list keeps human routing when the payment-fields flag is omitted', async () => {
+  const done = await pastoralListFlagCase({payment_fields: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No payment/i);
+});
+
+test('Offertory pastoral list keeps human routing when payment fields stay off', async () => {
+  const done = await pastoralListFlagCase({payment_fields: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Human routing/i);
+});
+
+test('Offertory pastoral list refuses an empty donation-prerequisite flag', async () => {
+  const done = await pastoralListFlagCase({donation_prerequisite: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+});
+
+test('Offertory pastoral list keeps human routing when the donation-prerequisite flag is omitted', async () => {
+  const done = await pastoralListFlagCase({donation_prerequisite: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Human routing/i);
+});
+
+test('Offertory pastoral list keeps human routing when a donation is not required', async () => {
+  const done = await pastoralListFlagCase({donation_prerequisite: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No payment/i);
+});

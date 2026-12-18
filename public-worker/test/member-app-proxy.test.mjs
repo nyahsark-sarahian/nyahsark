@@ -1182,6 +1182,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/pastoral-role-grants\/open/);
   assert.match(offertoryDirectory, /id="support-case-open-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/support-cases\/open/);
+  assert.match(offertoryDirectory, /id="travel-visit-event-open-read-form"/);
+  assert.match(offertoryDirectory, /\/api\/app\/offertory\/travel-visit-events\/open/);
   assert.match(offertoryDirectory, /id="travel-visit-open-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/travel-visits\/open/);
   assert.match(offertoryDirectory, /id="home-clear-command-read-form"/);
@@ -4007,6 +4009,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/support-cases/open');
   assert.equal(new URL(observed.url).search, '?status=OPEN');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/support-cases/open?foo=1'), env)).status, 404);
+  const travelEventOpen = await proxyPublicRequest(
+    request('/api/app/offertory/travel-visit-events/open?status=CREATE'),
+    env
+  );
+  assert.equal(travelEventOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/travel-visit-events/open');
+  assert.equal(new URL(observed.url).search, '?status=CREATE');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/travel-visit-events/open?status=READY'), env)).status, 404);
   const travelOpen = await proxyPublicRequest(request('/api/app/offertory/travel-visits/open?status=ACTIVE'), env);
   assert.equal(travelOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/travel-visits/open');

@@ -236,3 +236,24 @@ export async function listTravelVisits(database, input, actor = null) {
     items: (rows?.results ?? rows ?? []).map((row) => visitView(row, row))
   };
 }
+
+export async function listOwnerTravelVisitEvents(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Travel visit events are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT e.id,e.action
+     FROM offertory_travel_visit_events e
+     JOIN offertory_travel_visits v ON v.id=e.visit_id
+     WHERE v.visitor_key=? AND v.visitor_kind='ACCOUNT'
+     ORDER BY e.created_at DESC,e.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      event_id: row.id,
+      status: row.action
+    }))
+  };
+}

@@ -223,6 +223,19 @@
       <button class="button" type="submit">List support cases</button>
       <p id="support-case-open-status" role="status"></p>
     </form>
+    <form id="travel-visit-event-open-read-form" class="panel">
+      <h2>List visible travel visit events</h2>
+      <p>Owner only. Lists stored create events for this account's visits. The parish, the note, and the visit date stay hidden. The visit stays active. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="CREATE">Create</option>
+          <option value="REMOVE">Remove</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List travel visit events</button>
+      <p id="travel-visit-event-open-status" role="status"></p>
+    </form>
     <form id="travel-visit-open-read-form" class="panel">
       <h2>List visible travel visits</h2>
       <p>Owner only. Lists this account's stored visits. The parish, the note, and the visitor stay hidden. Staff access stays off. Live email stays off. Payments stay off.</p>

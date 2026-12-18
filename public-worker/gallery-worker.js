@@ -718,6 +718,7 @@ function publicRoute(pathname, method) {
       '/api/app/offertory/recurring-plans/open': ['GET'],
       '/api/app/offertory/memorial-gifts/open': ['GET'],
       '/api/app/offertory/memorial-gifts/command': ['GET'],
+      '/api/app/offertory/travel-visit-events/open': ['GET'],
       '/api/app/offertory/travel-visits/open': ['GET'],
       '/api/app/offertory/support-cases/open': ['GET'],
       '/api/app/offertory/publisher-grants/open': ['GET'],
@@ -3471,6 +3472,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const status = params.get('status');
     if (params.getAll('status').length > 1) return null;
     if (status && !['OPEN', 'IN_REVIEW', 'RESOLVED', 'CLOSED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
+  }
+  if (url.pathname === '/api/app/offertory/travel-visit-events/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['CREATE', 'REMOVE'].includes(status)) return null;
     if ([...params.keys()].some((key) => key !== 'status')) return null;
     if (!status) return '';
     return `?status=${encodeURIComponent(status)}`;

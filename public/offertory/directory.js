@@ -294,6 +294,27 @@ document.getElementById('support-case-open-read-form')?.addEventListener('submit
   }
 });
 
+document.getElementById('travel-visit-event-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const visitEventForm = event.currentTarget;
+  const button = visitEventForm.querySelector('button[type="submit"]');
+  const visitEventStatus = document.getElementById('travel-visit-event-open-status');
+  button.disabled = true;
+  try {
+    const selected = visitEventForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/travel-visit-events/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (visitEventStatus) {
+      visitEventStatus.textContent = response.ok
+        ? 'Stored travel visit events listed. The parish and the note stay hidden.'
+        : (payload?.error || 'Stored travel visit events could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('travel-visit-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const visitForm = event.currentTarget;

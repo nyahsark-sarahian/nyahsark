@@ -54985,6 +54985,80 @@ test('recorded travel visit is listed after the visit', async () => {
   assert.equal((await call(env, '/api/app/offertory/travel-visits/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });
 
+test('owner travel visit event open list stays on the account and strips the visit', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'tve-buyer', role: 'BUYER', prefix: 'tve-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_travel_visit_events'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/travel-visit-events/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/travel-visit-events/open', {token: buyer.token})).response.status, 403);
+  const parish = await createOffertoryParish(env.DB, {
+    requestId: 'tve-par-http1',
+    publicSlug: 'event-travel',
+    displayName: 'Event travel parish',
+    city: 'Dublin',
+    region: 'Leinster',
+    countryCode: 'IE',
+    directoryStatus: 'DIRECTORY_VERIFIED',
+    sourceLabel: 'Event directory',
+    sourceAsOf: 1734480000
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(parish.directory_status, 'DIRECTORY_VERIFIED');
+  assert.equal(await storedTotal(), 0);
+  const created = await recordTravelVisit(env.DB, {
+    requestId: 'tve-open-http1',
+    parishId: parish.parish_id,
+    visitedOn: '2026-12-03',
+    note: 'Event parish visit'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/offertory/travel-visit-events/open?status=CREATE', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'CREATE');
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('Event parish visit'), false);
+  assert.equal(serialized.includes('Event travel parish'), false);
+  assert.equal(serialized.includes('event-travel'), false);
+  assert.equal(serialized.includes('2026-12-03'), false);
+  const event = await env.DB.prepare(
+    'SELECT action FROM offertory_travel_visit_events WHERE visit_id=?'
+  ).bind(created.visit_id).first();
+  assert.equal(event.action, 'CREATE');
+  const visit = await env.DB.prepare(
+    'SELECT status,grants_staff_access FROM offertory_travel_visits WHERE id=?'
+  ).bind(created.visit_id).first();
+  assert.equal(visit.status, 'ACTIVE');
+  assert.equal(Number(visit.grants_staff_access), 0);
+  const other = await recordTravelVisit(env.DB, {
+    requestId: 'tve-open-http2',
+    parishId: parish.parish_id,
+    visitedOn: '2026-12-04',
+    note: 'Other parish visit'
+  }, {subject: buyerSubject});
+  assert.equal(other.status, 'ACTIVE');
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/offertory/travel-visit-events/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(JSON.stringify(owned.payload).includes('Other parish visit'), false);
+  assert.equal((await call(env, '/api/app/offertory/travel-visit-events/open?status=REMOVE', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/travel-visit-events/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/travel-visit-events/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/travel-visit-events/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/travel-visit-events/open?status=CREATE&status=REMOVE', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/travel-visit-events/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+});
+
 test('recorded donation intent is listed after the intent', async () => {
   const {env} = await fixture();
   const ownerToken = await readyOwner(env);

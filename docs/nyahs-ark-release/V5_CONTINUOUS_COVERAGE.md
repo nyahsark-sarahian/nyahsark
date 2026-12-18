@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Travel visit event open list | Travel visit event open list | LOCAL_TESTED |
 | Instruction step open list | Instruction step open list | LOCAL_TESTED |
 | Pastoral escalation open list | Pastoral escalation open list | LOCAL_TESTED |
 | Synod theme open list | Synod theme open list | LOCAL_TESTED |

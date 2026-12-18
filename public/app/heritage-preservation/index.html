@@ -105,6 +105,14 @@
       </label>
       <button class="button" type="submit">Register artifact</button>
     </form>
+    <form id="heritage-artifact-recorded-read-form" class="panel">
+      <h2>Read a stored heritage artifact</h2>
+      <p>Owner only. Reads the stored draft artifact. The slug, title, and custody summary stay hidden.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored heritage artifact</button>
+    </form>
     <form id="artifact-command-read-form" class="panel">
       <label>Artifact request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

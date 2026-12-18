@@ -280,6 +280,27 @@ document.getElementById('site-form')?.addEventListener('submit', async (event) =
   }
 });
 
+document.getElementById('heritage-artifact-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/heritage-preservation/artifacts/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('artifact-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored heritage artifact read. The slug, title, and custody summary stay hidden.'
+        : (payload?.error || 'The stored heritage artifact could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('artifact-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

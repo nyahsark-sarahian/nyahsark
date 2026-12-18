@@ -762,6 +762,221 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded heritage artifact is read after the artifact POST', async () => {
+  const {env} = await fixture();
+  const artifactTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM heritage_artifacts`
+  ).first())?.n || 0);
+  const siteTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM heritage_sites`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hart-boot-0001', handle: 'hart-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hart-login-001', handle: 'hart-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hart-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const artifactBody = {
+    public_slug: 'sandbox-artifact',
+    title: 'Sandbox heritage artifact',
+    custody_summary: 'Sandbox custody'
+  };
+  const badSlug = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-slg-00001', site_id: 'her-sit-absent0001', public_slug: 'Sandbox Artifact'}
+  });
+  assert.equal(badSlug.response.status, 400);
+  assert.equal(await artifactTotal(), 0);
+  const missing = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-mis-00001', site_id: 'her-sit-absent0001'}
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await artifactTotal(), 0);
+  const hebrew = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-heb-00001', site_id: 'her-sit-absent0001', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await artifactTotal(), 0);
+  const yiddish = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-yid-00001', site_id: 'her-sit-absent0001', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await artifactTotal(), 0);
+  const photo = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-photo-001', site_id: 'her-sit-absent0001', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await artifactTotal(), 0);
+  const autonomous = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-aut-00001', site_id: 'her-sit-absent0001', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await artifactTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hart-buyer-001', handle: 'hart-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hart-blogin-001', handle: 'hart-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hart-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...artifactBody, request_id: 'hart-buyer-002', site_id: 'her-sit-absent0001'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await artifactTotal(), 0);
+  assert.equal(await siteTotal(), 0);
+  const site = await call(env, '/api/app/heritage-preservation/sites', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hart-sit-00001',
+      public_slug: 'sandbox-site',
+      title: 'Sandbox heritage site',
+      site_type: 'Sandbox chapel',
+      provenance_summary: 'Sandbox provenance',
+      location_class: 'RESTRICTED',
+      restricted_location_note: 'Sandbox restricted note'
+    }
+  });
+  assert.equal(site.response.status, 201);
+  const emptyTitle = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-ttl-00001', site_id: site.payload.site_id, title: ' '}
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await artifactTotal(), 0);
+  const unverified = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-ver-00001', site_id: site.payload.site_id, status: 'VERIFIED'}
+  });
+  assert.equal(unverified.response.status, 400);
+  assert.equal(await artifactTotal(), 0);
+  const created = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-art-http1', site_id: site.payload.site_id}
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'DRAFT');
+  assert.equal(await artifactTotal(), 1);
+  assert.equal(await siteTotal(), 1);
+  const storedSite = await env.DB.prepare(
+    `SELECT status FROM heritage_sites WHERE id=?`
+  ).bind(site.payload.site_id).first();
+  assert.equal(storedSite?.status, 'DRAFT');
+  const storedArtifact = await env.DB.prepare(
+    `SELECT status, public_slug, title, custody_summary, faith_scope FROM heritage_artifacts WHERE id=?`
+  ).bind(created.payload.artifact_id).first();
+  assert.equal(storedArtifact?.status, 'DRAFT');
+  assert.equal(storedArtifact?.public_slug, 'sandbox-artifact');
+  assert.equal(storedArtifact?.title, 'Sandbox heritage artifact');
+  assert.equal(storedArtifact?.custody_summary, 'Sandbox custody');
+  assert.equal(storedArtifact?.faith_scope, 'CATHOLIC');
+  const replay = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-art-http1', site_id: site.payload.site_id}
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await artifactTotal(), 1);
+  const changedTitle = await call(env, '/api/app/heritage-preservation/artifacts', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...artifactBody, request_id: 'hart-art-http1', site_id: site.payload.site_id, title: 'Changed heritage artifact'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await artifactTotal(), 1);
+  const buyerRead = await call(env, '/api/app/heritage-preservation/artifacts/recorded?request_id=hart-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/heritage-preservation/artifacts/recorded?request_id=hart-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/heritage-preservation/artifacts/recorded?request_id=hart-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/heritage-preservation/artifacts/recorded?request_id=hart-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'DRAFT');
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.confession_content, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('her-art-'), false);
+  assert.equal(hidden.includes('her-sit-'), false);
+  assert.equal(hidden.includes('sandbox-artifact'), false);
+  assert.equal(hidden.includes('Sandbox heritage artifact'), false);
+  assert.equal(hidden.includes('Sandbox custody'), false);
+  const command = await call(env, '/api/app/heritage-preservation/artifacts/command?request_id=hart-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'DRAFT');
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM catholic_heritage_commands WHERE request_id=? AND action='REGISTER_ARTIFACT'`
+  ).bind('hart-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.site_id, site.payload.site_id);
+  assert.equal(storedResult.public_slug, 'sandbox-artifact');
+  assert.equal(storedResult.title, 'Sandbox heritage artifact');
+  assert.equal(storedResult.custody_summary, 'Sandbox custody');
+  assert.equal(storedResult.status, 'DRAFT');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.content_hash, 'string');
+});
+
 test('recorded heritage site is read after the site POST', async () => {
   const {env} = await fixture();
   const siteTotal = async () => Number((await env.DB.prepare(

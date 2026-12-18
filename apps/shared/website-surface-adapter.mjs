@@ -7958,6 +7958,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.contact_sent || payload.live_email) {
       throw new Error('Native app refused website evangelization contacts.');
     }
+    if (payload.contact_sent === '') {
+      throw new Error('Native app refused website evangelization contacts.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website evangelization contacts.');
+    }
+    const evangelizationContactItems = Array.isArray(payload.items) ? payload.items : [];
+    if (evangelizationContactItems.some((item) => item?.contact_sent || item?.live_email)) {
+      throw new Error('Native app refused website evangelization contacts.');
+    }
+    if (evangelizationContactItems.some((item) => item?.contact_sent === '')) {
+      throw new Error('Native app refused website evangelization contacts.');
+    }
+    if (evangelizationContactItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website evangelization contacts.');
+    }
     return {route: 'website-evangelization-contacts', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-fact-reviews') {

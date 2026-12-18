@@ -3506,6 +3506,64 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.live_payment_executed || payload.live_email || payload.live_refund || payload.checkout_executed || payload.hebrew_goods_invented || payload.native_apps_listed || payload.safeguarding_sent || payload.volunteer_dispatched || payload.live_report) {
       throw new Error('Native app refused leftover website APIs after 0176.');
     }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (payload.live_refund === '') {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (payload.checkout_executed === '') {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (payload.hebrew_goods_invented === '') {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (payload.native_apps_listed === '') {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (payload.safeguarding_sent === '') {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (payload.volunteer_dispatched === '') {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (payload.live_report === '') {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    const leftoverItems = Array.isArray(payload.items) ? payload.items : [];
+    if (leftoverItems.some((item) => item?.live_payment_executed || item?.live_email || item?.live_refund || item?.checkout_executed || item?.hebrew_goods_invented || item?.native_apps_listed || item?.safeguarding_sent || item?.volunteer_dispatched || item?.live_report)) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (leftoverItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (leftoverItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (leftoverItems.some((item) => item?.live_refund === '')) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (leftoverItems.some((item) => item?.checkout_executed === '')) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (leftoverItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (leftoverItems.some((item) => item?.native_apps_listed === '')) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (leftoverItems.some((item) => item?.safeguarding_sent === '')) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (leftoverItems.some((item) => item?.volunteer_dispatched === '')) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
+    if (leftoverItems.some((item) => item?.live_report === '')) {
+      throw new Error('Native app refused leftover website APIs after 0176.');
+    }
     return {route: 'leftover-website', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-safeguarding') {

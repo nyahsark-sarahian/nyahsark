@@ -2919,6 +2919,90 @@ test('Rosary privacy health keeps the overlay when a health row directory stays 
   assert.match(done.status, /Website privacy and ops-health stay on the Worker/i);
 });
 
+function leftoverWebsiteRow(overrides = {}, omit = []) {
+  const row = {
+    leftover_id: 'left-aaaaaaaa',
+    live_payment_executed: false,
+    live_email: false,
+    live_refund: false,
+    checkout_executed: false,
+    hebrew_goods_invented: false,
+    native_apps_listed: false,
+    safeguarding_sent: false,
+    volunteer_dispatched: false,
+    live_report: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function leftoverWebsitePayload(overrides = {}, omit = [], item = leftoverWebsiteRow()) {
+  const row = {
+    items: item ? [item] : [],
+    live_payment_executed: false,
+    live_email: false,
+    live_refund: false,
+    checkout_executed: false,
+    hebrew_goods_invented: false,
+    native_apps_listed: false,
+    safeguarding_sent: false,
+    volunteer_dispatched: false,
+    live_report: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function leftoverWebsiteCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectLeftoverWebsite() { return payload; }
+    }
+  });
+  return shell.openLeftoverWebsite();
+}
+
+const leftoverWebsiteFlags = [
+  ['live_payment_executed', 'payment'],
+  ['live_email', 'email'],
+  ['live_refund', 'refund'],
+  ['checkout_executed', 'checkout'],
+  ['hebrew_goods_invented', 'Hebrew-goods'],
+  ['native_apps_listed', 'native-apps'],
+  ['safeguarding_sent', 'safeguarding'],
+  ['volunteer_dispatched', 'volunteer'],
+  ['live_report', 'report']
+];
+
+for (const [key, label] of leftoverWebsiteFlags) {
+  test(`Rosary leftover website refuses an empty ${label} flag`, async () => {
+    const done = await leftoverWebsiteCase(leftoverWebsitePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /leftover website APIs after 0176/i);
+  });
+  test(`Rosary leftover website keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await leftoverWebsiteCase(leftoverWebsitePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Local website leftover/i);
+  });
+  test(`Rosary leftover website refuses an empty ${label} flag on a leftover row`, async () => {
+    const done = await leftoverWebsiteCase(leftoverWebsitePayload({}, [], leftoverWebsiteRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /leftover website APIs after 0176/i);
+  });
+  test(`Rosary leftover website keeps the overlay when a leftover row ${label} flag is omitted`, async () => {
+    const done = await leftoverWebsiteCase(leftoverWebsitePayload({}, [], leftoverWebsiteRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Local website leftover/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

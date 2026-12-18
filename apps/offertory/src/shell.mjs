@@ -472,6 +472,30 @@ function rejectLegalResource(payload) {
   if (payload?.legal_product || payload?.cemetery_reservation || payload?.live_email || payload?.charged || payload?.legal_determination || payload?.automatic_commitment || payload?.professional_referral === false || payload?.human_follow_up === false) {
     throw new Error('Offertory app refused a legal or cemetery product.');
   }
+  if (payload?.legal_product === '') {
+    throw new Error('Offertory app refused a legal or cemetery product.');
+  }
+  if (payload?.cemetery_reservation === '') {
+    throw new Error('Offertory app refused a legal or cemetery product.');
+  }
+  if (payload?.live_email === '') {
+    throw new Error('Offertory app refused a legal or cemetery product.');
+  }
+  if (payload?.charged === '') {
+    throw new Error('Offertory app refused a legal or cemetery product.');
+  }
+  if (payload?.legal_determination === '') {
+    throw new Error('Offertory app refused a legal or cemetery product.');
+  }
+  if (payload?.automatic_commitment === '') {
+    throw new Error('Offertory app refused a legal or cemetery product.');
+  }
+  if (payload?.professional_referral === '') {
+    throw new Error('Offertory app refused a legal or cemetery product.');
+  }
+  if (payload?.human_follow_up === '') {
+    throw new Error('Offertory app refused a legal or cemetery product.');
+  }
   return payload;
 }
 

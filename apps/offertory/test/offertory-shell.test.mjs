@@ -105852,3 +105852,139 @@ test('Offertory support save keeps the case when resolution stays false and hand
     readsExpected: 1
   });
 });
+
+function legalResourceRow(flag, value) {
+  const row = {
+    items: [],
+    legal_product: false,
+    cemetery_reservation: false,
+    live_email: false,
+    charged: false,
+    legal_determination: false,
+    automatic_commitment: false,
+    professional_referral: true,
+    human_follow_up: true
+  };
+  if (flag) {
+    if (value === undefined) delete row[flag];
+    else row[flag] = value;
+  }
+  return row;
+}
+
+async function legalResourceCase(flag, value) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async listResources() { return legalResourceRow(flag, value); }
+    }
+  });
+  return shell.openResources();
+}
+
+test('Offertory resources refuse an empty legal product', async () => {
+  const done = await legalResourceCase('legal_product', '');
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'resources');
+  assert.match(done.error, /legal or cemetery/i);
+});
+
+test('Offertory resources keep the list when the legal product is omitted', async () => {
+  const done = await legalResourceCase('legal_product', undefined);
+  assert.equal(done.phase, 'empty');
+  assert.equal(done.route, 'resources');
+  assert.match(done.status, /No informational parish notice/i);
+});
+
+test('Offertory resources refuse an empty cemetery reservation', async () => {
+  const done = await legalResourceCase('cemetery_reservation', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /legal or cemetery/i);
+});
+
+test('Offertory resources keep the list when the cemetery reservation is omitted', async () => {
+  const done = await legalResourceCase('cemetery_reservation', undefined);
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /No informational parish notice/i);
+});
+
+test('Offertory resources refuse an empty email flag', async () => {
+  const done = await legalResourceCase('live_email', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /legal or cemetery/i);
+});
+
+test('Offertory resources keep the list when the email flag is omitted', async () => {
+  const done = await legalResourceCase('live_email', undefined);
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /No informational parish notice/i);
+});
+
+test('Offertory resources refuse an empty charge flag', async () => {
+  const done = await legalResourceCase('charged', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /legal or cemetery/i);
+});
+
+test('Offertory resources keep the list when the charge flag is omitted', async () => {
+  const done = await legalResourceCase('charged', undefined);
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /No informational parish notice/i);
+});
+
+test('Offertory resources refuse an empty legal determination', async () => {
+  const done = await legalResourceCase('legal_determination', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /legal or cemetery/i);
+});
+
+test('Offertory resources keep the list when the legal determination is omitted', async () => {
+  const done = await legalResourceCase('legal_determination', undefined);
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /No informational parish notice/i);
+});
+
+test('Offertory resources refuse an empty automatic commitment', async () => {
+  const done = await legalResourceCase('automatic_commitment', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /legal or cemetery/i);
+});
+
+test('Offertory resources keep the list when the automatic commitment is omitted', async () => {
+  const done = await legalResourceCase('automatic_commitment', undefined);
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /No informational parish notice/i);
+});
+
+test('Offertory resources refuse an empty professional referral', async () => {
+  const done = await legalResourceCase('professional_referral', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /legal or cemetery/i);
+});
+
+test('Offertory resources keep the list when the professional referral is omitted', async () => {
+  const done = await legalResourceCase('professional_referral', undefined);
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /No informational parish notice/i);
+});
+
+test('Offertory resources refuse an empty human follow-up', async () => {
+  const done = await legalResourceCase('human_follow_up', '');
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /legal or cemetery/i);
+});
+
+test('Offertory resources keep the list when the human follow-up is omitted', async () => {
+  const done = await legalResourceCase('human_follow_up', undefined);
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /No informational parish notice/i);
+});
+
+test('Offertory resources keep the list when the closed legal flags stay allowed', async () => {
+  const done = await legalResourceCase();
+  assert.equal(done.phase, 'empty');
+  assert.equal(done.route, 'resources');
+  assert.match(done.status, /No informational parish notice/i);
+});

@@ -119,6 +119,14 @@
       </label>
       <button class="button" type="submit">Record evidence</button>
     </form>
+    <form id="evidence-recorded-read-form" class="panel">
+      <h2>Read stored evidence</h2>
+      <p>Owner only. Reads the stored evidence record. The evidence, assertion, summary, citation, and reliability note stay hidden. No file is uploaded.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored evidence</button>
+    </form>
     <form id="evidence-command-read-form" class="panel">
       <label>Evidence request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

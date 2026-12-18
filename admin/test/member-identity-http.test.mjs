@@ -7,6 +7,7 @@ import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createParishServiceCategory} from '../src/parish-assistance-category-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
 import {createVaultDocument} from '../src/vault-document-service.js';
+import {assertArchiveOwnership, registerArchiveRightsWork} from '../src/religious-archive-rights-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -971,6 +972,257 @@ test('recorded parish assistance request is read after the request POST', async 
     `SELECT status FROM parish_service_categories WHERE id=?`
   ).bind(category.category_id).first();
   assert.equal(categoryRow?.status, 'ACTIVE');
+});
+
+test('recorded archive rights evidence is read after the evidence POST', async () => {
+  const {env} = await fixture();
+  const evidenceTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM archive_rights_ownership_evidence`
+  ).first())?.n || 0);
+  const evidenceBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    assertion_id: 'revd-miss-0001',
+    evidence_summary: 'Sandbox evidence note',
+    source_citation: 'Sandbox citation',
+    reliability_note: 'Sandbox reliability',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'revd-boot-001', handle: 'revd-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'revd-login-01', handle: 'revd-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'revd-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const shortRequest = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('short')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await evidenceTotal(), 0);
+  const shortAssertion = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('revd-asr-0001', {assertion_id: 'short'})
+  });
+  assert.equal(shortAssertion.response.status, 400);
+  assert.equal(await evidenceTotal(), 0);
+  const hebrew = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('revd-heb-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await evidenceTotal(), 0);
+  const yiddish = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('revd-yid-0001', {storefront_key: 'YIDDISH'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await evidenceTotal(), 0);
+  const photo = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('revd-pho-0001', {photo: 'sandbox'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await evidenceTotal(), 0);
+  const autonomous = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('revd-aut-0001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await evidenceTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'revd-buyer-01', handle: 'revd-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'revd-blogin01', handle: 'revd-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'revd-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: evidenceBody('revd-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await evidenceTotal(), 0);
+  const owner = await env.DB.prepare(
+    `SELECT account_subject FROM member_accounts WHERE handle=?`
+  ).bind('revd-owner').first();
+  const actor = {subject: owner.account_subject, ownerSubject: owner.account_subject};
+  const work = await registerArchiveRightsWork(env.DB, {
+    requestId: 'revd-wrk-0001',
+    publicSlug: 'sandbox-rights-work',
+    title: 'Sandbox work',
+    workType: 'TEXT',
+    creatorLabel: 'Sandbox creator'
+  }, actor);
+  assert.equal(work.status, 'REGISTERED');
+  const missing = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('revd-mis-0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await evidenceTotal(), 0);
+  const assertion = await assertArchiveOwnership(env.DB, {
+    requestId: 'revd-own-0001',
+    workId: work.work_id,
+    candidateOwnerLabel: 'Sandbox custodian',
+    rightType: 'COPY',
+    basisSummary: 'Sandbox basis'
+  }, actor);
+  assert.equal(assertion.status, 'ASSERTED');
+  assert.equal(assertion.legal_ownership_claimed, false);
+  const emptySummary = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('revd-sum-0001', {assertion_id: assertion.assertion_id, evidence_summary: '   '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await evidenceTotal(), 0);
+  const created = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('revd-art-http1', {assertion_id: assertion.assertion_id})
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'RECORDED');
+  assert.equal(created.payload.legal_ownership_claimed, false);
+  assert.equal(created.payload.file_uploaded, false);
+  assert.equal(created.payload.live_storage, false);
+  assert.equal(await evidenceTotal(), 1);
+  const replay = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('revd-art-http1', {assertion_id: assertion.assertion_id})
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await evidenceTotal(), 1);
+  const changedSummary = await call(env, '/api/app/archive-rights/evidence', {
+    method: 'POST',
+    token: login.payload.token,
+    body: evidenceBody('revd-art-http1', {
+      assertion_id: assertion.assertion_id,
+      evidence_summary: 'Changed evidence note'
+    })
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await evidenceTotal(), 1);
+  const workRead = await call(env, '/api/app/archive-rights/evidence/recorded?request_id=revd-wrk-0001', {
+    token: login.payload.token
+  });
+  assert.equal(workRead.response.status, 404);
+  const assertionRead = await call(env, '/api/app/archive-rights/evidence/recorded?request_id=revd-own-0001', {
+    token: login.payload.token
+  });
+  assert.equal(assertionRead.response.status, 404);
+  const buyerRead = await call(env, '/api/app/archive-rights/evidence/recorded?request_id=revd-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/archive-rights/evidence/recorded?request_id=revd-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/archive-rights/evidence/recorded?request_id=revd-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/archive-rights/evidence/recorded?request_id=revd-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'RECORDED');
+  assert.equal(read.payload.legal_ownership_claimed, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('rgt-evd-'), false);
+  assert.equal(hidden.includes('rgt-own-'), false);
+  assert.equal(hidden.includes('Sandbox evidence note'), false);
+  assert.equal(hidden.includes('Sandbox citation'), false);
+  const command = await call(env, '/api/app/archive-rights/evidence/command?request_id=revd-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'RECORDED');
+  assert.equal(command.payload.legal_ownership_claimed, false);
+  assert.equal(command.payload.file_uploaded, false);
+  const assertionCommand = await call(env, '/api/app/archive-rights/assertions/command?request_id=revd-own-0001', {
+    token: login.payload.token
+  });
+  assert.equal(assertionCommand.response.status, 200);
+  assert.equal(assertionCommand.payload.status, 'ASSERTED');
+  assert.equal(assertionCommand.payload.legal_ownership_claimed, false);
+  const workCommand = await call(env, '/api/app/archive-rights/works/command?request_id=revd-wrk-0001', {
+    token: login.payload.token
+  });
+  assert.equal(workCommand.response.status, 200);
+  assert.equal(workCommand.payload.status, 'REGISTERED');
+  const workRecorded = await call(env, '/api/app/archive-rights/works/recorded?request_id=revd-wrk-0001', {
+    token: login.payload.token
+  });
+  assert.equal(workRecorded.response.status, 404);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM archive_rights_commands WHERE request_id=? AND action='ADD_EVIDENCE'`
+  ).bind('revd-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'RECORDED');
+  assert.equal(storedResult.evidence_summary, 'Sandbox evidence note');
+  assert.equal(storedResult.source_citation, 'Sandbox citation');
+  assert.equal(storedResult.reliability_note, 'Sandbox reliability');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.legal_ownership_claimed, undefined);
+  const storedEvidence = await env.DB.prepare(
+    `SELECT status, evidence_summary, faith_scope FROM archive_rights_ownership_evidence WHERE id=?`
+  ).bind(created.payload.evidence_id).first();
+  assert.equal(storedEvidence?.status, 'RECORDED');
+  assert.equal(storedEvidence?.evidence_summary, 'Sandbox evidence note');
+  assert.equal(storedEvidence?.faith_scope, 'CATHOLIC');
+  const assertionRow = await env.DB.prepare(
+    `SELECT status, legal_ownership_claimed FROM archive_rights_ownership_assertions WHERE id=?`
+  ).bind(assertion.assertion_id).first();
+  assert.equal(assertionRow?.status, 'ASSERTED');
+  assert.equal(Number(assertionRow?.legal_ownership_claimed), 0);
+  const workRow = await env.DB.prepare(
+    `SELECT status FROM archive_rights_works WHERE id=?`
+  ).bind(work.work_id).first();
+  assert.equal(workRow?.status, 'RESEARCHING');
 });
 
 test('recorded vault IP record is read after the IP POST', async () => {

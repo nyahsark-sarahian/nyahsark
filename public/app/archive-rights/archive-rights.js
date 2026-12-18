@@ -258,6 +258,27 @@ document.getElementById('assertion-form')?.addEventListener('submit', async (eve
   }, 'assertion-result', 'Recording assertion…', 'The assertion could not be recorded.', loadArchiveRights, showAssertion, 'assertion_id');
 });
 
+document.getElementById('evidence-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/evidence/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('assertion-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored evidence read. The evidence, assertion, summary, citation, and reliability note stay hidden. No file is uploaded.'
+        : (payload?.error || 'The stored evidence could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('evidence-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -2015,6 +2015,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/archive-rights/assertion',
   '/api/app/archive-rights/evidence',
   '/api/app/archive-rights/evidence/command',
+  '/api/app/archive-rights/evidence/recorded',
   '/api/app/archive-rights/record',
   '/api/app/archive-rights/review',
   '/api/app/archive-rights/review/command',
@@ -3027,6 +3028,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/archive-rights/works/recorded',
   '/api/app/archive-rights/assertions/command',
   '/api/app/archive-rights/evidence/command',
+  '/api/app/archive-rights/evidence/recorded',
   '/api/app/archive-rights/review/command',
   '/api/app/archive-rights/permissions/command',
   '/api/app/archive-rights/messages/command',
@@ -44248,6 +44250,75 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/evidence/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT e.status, e.faith_scope
+       FROM archive_rights_ownership_evidence e
+       JOIN archive_rights_commands k
+         ON k.action='ADD_EVIDENCE'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.evidence_id')=e.id
+        AND json_extract(k.result_json, '$.assertion_id')=e.assertion_id
+        AND json_extract(k.result_json, '$.evidence_summary')=e.evidence_summary
+        AND json_extract(k.result_json, '$.source_citation')=e.source_citation
+        AND json_extract(k.result_json, '$.reliability_note')=e.reliability_note
+        AND json_extract(k.result_json, '$.status')=e.status
+        AND json_extract(k.result_json, '$.faith_scope')=e.faith_scope
+        AND json_extract(k.result_json, '$.content_hash')=e.content_hash
+        AND IFNULL(json_extract(k.result_json, '$.legal_ownership_claimed'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.legal_guarantee'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.confession_content'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.eligibility_implied'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.emergency_dispatch'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.file_uploaded'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.autonomous_theology'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.autonomous'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.binding_determination'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.money_moved'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.public'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.live_storage'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.live_email'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.payment_executed'), 0)=0
+       WHERE e.status='RECORDED' AND e.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'RECORDED' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Archive rights evidence not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'RECORDED',
+      legal_ownership_claimed: false,
+      legal_guarantee: false,
+      file_uploaded: false,
+      live_storage: false,
+      emergency_dispatch: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      payment_executed: false,
+      public: false,
+      faith_scope: 'CATHOLIC'
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/evidence/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

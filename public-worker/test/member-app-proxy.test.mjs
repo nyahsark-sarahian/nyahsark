@@ -1945,6 +1945,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(rights, /archive-rights-work-recorded-read-form/);
   assert.match(rights, /work-command-read-form/);
   assert.match(rights, /assertion-command-read-form/);
+  assert.match(rights, /evidence-recorded-read-form/);
   assert.match(rights, /evidence-command-read-form/);
   assert.match(rights, /review-command-read-form/);
   assert.match(rights, /permission-command-read-form/);
@@ -8744,6 +8745,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(rightsAssertionRow.status, 200);
   assert.equal(new URL(observed.url).search, '?assertion_id=rgt-own-own-000000000001');
+  const rightsEvidenceRecord = await proxyPublicRequest(
+    request('/api/app/archive-rights/evidence/recorded?request_id=revd-art-http1'),
+    env
+  );
+  assert.equal(rightsEvidenceRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/evidence/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=revd-art-http1');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/evidence/recorded?request_id=revd-art-http1&foo=1'), env)).status, 404);
   const rightsEvidenceCommand = await proxyPublicRequest(request('/api/app/archive-rights/evidence/command?request_id=http-rgt-evd-000000001'), env);
   assert.equal(rightsEvidenceCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/evidence/command');

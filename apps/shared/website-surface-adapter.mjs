@@ -6760,6 +6760,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.exercise_submitted || payload.certificate_issued || payload.live_email) {
       throw new Error('Native app refused website AI literacy exercises.');
     }
+    if (payload.exercise_submitted === '') {
+      throw new Error('Native app refused website AI literacy exercises.');
+    }
+    if (payload.certificate_issued === '') {
+      throw new Error('Native app refused website AI literacy exercises.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website AI literacy exercises.');
+    }
+    const aiExerciseItems = Array.isArray(payload.items) ? payload.items : [];
+    if (aiExerciseItems.some((item) => item?.exercise_submitted || item?.certificate_issued || item?.live_email)) {
+      throw new Error('Native app refused website AI literacy exercises.');
+    }
+    if (aiExerciseItems.some((item) => item?.exercise_submitted === '')) {
+      throw new Error('Native app refused website AI literacy exercises.');
+    }
+    if (aiExerciseItems.some((item) => item?.certificate_issued === '')) {
+      throw new Error('Native app refused website AI literacy exercises.');
+    }
+    if (aiExerciseItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website AI literacy exercises.');
+    }
     return {route: 'website-ai-exercises', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-appointment-stages') {

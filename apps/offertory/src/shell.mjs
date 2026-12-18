@@ -179,6 +179,9 @@ function rejectMemorialShape(row) {
   if (row?.status && row.status !== 'INTENT_RECORDED') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.status != null && row.status !== 'INTENT_RECORDED') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (row?.memorial_handoff === false || row?.memorial_dedication === false || row?.payment_attempted === true) {
     throw new Error('Offertory app refused a charged or emailed response');
   }

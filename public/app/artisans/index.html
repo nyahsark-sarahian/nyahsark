@@ -1320,6 +1320,20 @@
       <h2>Employment agreement command</h2>
       <p id="agreement-command-read-copy" data-surface-copy>No employment agreement command is open. Live payroll stays off.</p>
     </section>
+    <form id="publication-open-read-form" class="panel">
+      <h2>List visible catalog drafts</h2>
+      <p>Owner only. Lists stored catalog drafts. The title and the artifact stay hidden. Nothing is published. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="DRAFT">Draft</option>
+          <option value="CONTENT_REVIEW">Content review</option>
+          <option value="PUBLISHED">Published</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List catalog drafts</button>
+      <p id="publication-open-status" role="status"></p>
+    </form>
     <form id="artifact-open-read-form" class="panel">
       <h2>List visible artifacts</h2>
       <p>Owner only. Lists stored artisan artifacts. The title, the submission, and the person stay hidden. The catalog stays unpublished. Payments stay off.</p>

@@ -1074,6 +1074,7 @@ import {listArtisanSubmissions} from './artisan-submission-service.js';
 import {reserveMtoCapacity, setMembershipStockPolicy, upsertMtoCapacitySlot, upsertMtoMaterialPool} from './storefront-stock-mto-service.js';
 import {advanceArtisanCatalogPublication, clearArtisanArtifactRights, createArtisanArtifact, createArtisanCatalogPublication} from './artisan-catalog-bridge-service.js';
 import {listArtisanArtifacts} from './artisan-catalog-bridge-service.js';
+import {listArtisanCatalogPublications} from './artisan-catalog-bridge-service.js';
 import {
   exportCatholicStaffOrders,
   getCatholicStaffOrder,
@@ -1545,6 +1546,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/artifacts/recorded',
   '/api/app/artisan/artifacts/open',
   '/api/app/artisan/artifacts/publications',
+  '/api/app/artisan/artifacts/publications/open',
   '/api/app/artisan/artifacts/publications/content-review',
   '/api/app/artisan/artifacts/publications/approve',
   '/api/app/artisan/artifacts/publications/catalog-approve',
@@ -3020,6 +3022,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/artifacts/recorded',
   '/api/app/artisan/artifacts/open',
   '/api/app/artisan/artifacts/publications',
+  '/api/app/artisan/artifacts/publications/open',
   '/api/app/artisan/artifacts/publications/content-review',
   '/api/app/artisan/artifacts/publications/approve',
   '/api/app/artisan/artifacts/publications/catalog-approve',
@@ -25530,6 +25533,63 @@ async function dispatchMember(request, env, url) {
       live_email_sent: false,
       idempotent: result.idempotent === true
     }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/artifacts/publications/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set([
+      'DRAFT', 'CONTENT_REVIEW', 'APPROVED', 'CHANGES_REQUIRED', 'REJECTED',
+      'CATALOG_APPROVED', 'PUBLISHED', 'UNPUBLISHED'
+    ]);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listArtisanCatalogPublications(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        content_classification: item.content_classification,
+        published: false,
+        catalog_published: false,
+        dual_default: false,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      published: false,
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/artifacts/publications') {
     if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');

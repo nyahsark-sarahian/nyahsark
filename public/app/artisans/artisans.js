@@ -1591,6 +1591,27 @@ document.getElementById('support-message-command-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('publication-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const publicationStatus = document.getElementById('publication-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.namedItem('status').value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/artifacts/publications/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (publicationStatus) {
+      publicationStatus.textContent = response.ok
+        ? 'Stored catalog drafts listed. The title and the artifact stay hidden. Nothing is published.'
+        : (payload?.error || 'Stored catalog drafts could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('artifact-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

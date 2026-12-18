@@ -33,6 +33,7 @@ import {
   seedCatholicCustomerOrder
 } from '../src/storefront-customer-order-service.js';
 import {createArtisanArtifact} from '../src/artisan-catalog-bridge-service.js';
+import {createArtisanCatalogPublication} from '../src/artisan-catalog-bridge-service.js';
 import {createParishServiceCategory} from '../src/parish-assistance-category-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
@@ -56383,4 +56384,107 @@ test('recorded artisan artifact is listed after the artifact', async () => {
   assert.equal((await call(env, '/api/app/artisan/artifacts/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/artisan/artifacts/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/artisan/artifacts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded catalog draft is listed after the publication', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'publication-buyer', role: 'BUYER', prefix: 'publication-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const publicationTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM artisan_catalog_publications'
+  ).first())?.n || 0);
+  assert.equal(await publicationTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/artifacts/publications/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.published, false);
+  assert.equal(empty.payload.catalog_published, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/open', {token: buyer.token})).response.status, 403);
+  const person = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'pub-open-person1',
+    displayName: 'Draft bench person',
+    communicationPreference: 'assisted'
+  }, actor);
+  const assignment = await createArtisanAssignment(env.DB, {
+    requestId: 'pub-open-assign1',
+    participantId: person.participant_id,
+    title: 'Draft bench assignment'
+  }, actor);
+  await respondToArtisanAssignment(env.DB, {
+    requestId: 'pub-open-accept1',
+    assignmentId: assignment.assignment_id,
+    action: 'ACCEPT'
+  }, actor);
+  const received = await createArtisanSubmission(env.DB, {
+    requestId: 'pub-open-submit1',
+    assignmentId: assignment.assignment_id,
+    note: 'Draft catalog candidate'
+  }, actor);
+  await reviewArtisanSubmission(env.DB, {
+    requestId: 'pub-open-review1',
+    submissionId: received.submission_id,
+    decision: 'APPROVE',
+    feedback: 'Meets the local rubric',
+    rubricVersion: 'qc-rubric-v1'
+  }, actor);
+  const artifact = await createArtisanArtifact(env.DB, {
+    requestId: 'pub-open-artf1',
+    submissionId: received.submission_id,
+    title: 'Draft practice panel'
+  }, actor);
+  const created = await createArtisanCatalogPublication(env.DB, {
+    requestId: 'pub-open-http1',
+    artifactId: artifact.artifact_id,
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    contentClassification: 'NEUTRAL',
+    publicTitle: 'Practice panel draft'
+  }, actor);
+  assert.equal(created.status, 'DRAFT');
+  assert.equal(created.published, false);
+  assert.equal(created.dual_default, false);
+  assert.equal(await publicationTotal(), 1);
+  const open = await call(env, '/api/app/artisan/artifacts/publications/open?status=DRAFT', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'DRAFT');
+  assert.equal(open.payload.items[0].content_classification, 'NEUTRAL');
+  assert.equal(open.payload.items[0].published, false);
+  assert.equal(open.payload.items[0].catalog_published, false);
+  assert.equal(open.payload.items[0].dual_default, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.published, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.publication_id), false);
+  assert.equal(hidden.includes(artifact.artifact_id), false);
+  assert.equal(hidden.includes('artisan-pub-'), false);
+  assert.equal(hidden.includes('artisan-artf-'), false);
+  assert.equal(hidden.includes('Practice panel draft'), false);
+  assert.equal(hidden.includes('Draft practice panel'), false);
+  const stored = await env.DB.prepare(
+    'SELECT artifact_id, storefront_key, status, public_title FROM artisan_catalog_publications WHERE id=?'
+  ).bind(created.publication_id).first();
+  assert.equal(stored.artifact_id, artifact.artifact_id);
+  assert.equal(stored.storefront_key, 'CATHOLIC_CHRISTIAN');
+  assert.equal(stored.status, 'DRAFT');
+  assert.equal(stored.public_title, 'Practice panel draft');
+  const review = await call(env, '/api/app/artisan/artifacts/publications/open?status=CONTENT_REVIEW', {token: ownerToken});
+  assert.equal(review.response.status, 200);
+  assert.equal(review.payload.items.length, 0);
+  const published = await call(env, '/api/app/artisan/artifacts/publications/open?status=PUBLISHED', {token: ownerToken});
+  assert.equal(published.response.status, 200);
+  assert.equal(published.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/publications/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

@@ -445,3 +445,30 @@ export async function listArtisanArtifacts(database, actor) {
     }))
   };
 }
+
+export async function listArtisanCatalogPublications(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan catalog bridge is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,artifact_id,storefront_key,status,content_classification,public_title
+     FROM artisan_catalog_publications
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    published: false,
+    catalog_published: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      publication_id: row.id,
+      artifact_id: row.artifact_id,
+      storefront_key: row.storefront_key,
+      status: row.status,
+      content_classification: row.content_classification,
+      public_title: row.public_title,
+      published: false,
+      catalog_published: false
+    }))
+  };
+}

@@ -6637,6 +6637,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.resource_sent || payload.accommodation_promised || payload.live_email) {
       throw new Error('Native app refused website disability resources.');
     }
+    if (payload.resource_sent === '') {
+      throw new Error('Native app refused website disability resources.');
+    }
+    if (payload.accommodation_promised === '') {
+      throw new Error('Native app refused website disability resources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website disability resources.');
+    }
+    const disabilityResourceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (disabilityResourceItems.some((item) => item?.resource_sent || item?.accommodation_promised || item?.live_email)) {
+      throw new Error('Native app refused website disability resources.');
+    }
+    if (disabilityResourceItems.some((item) => item?.resource_sent === '')) {
+      throw new Error('Native app refused website disability resources.');
+    }
+    if (disabilityResourceItems.some((item) => item?.accommodation_promised === '')) {
+      throw new Error('Native app refused website disability resources.');
+    }
+    if (disabilityResourceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website disability resources.');
+    }
     return {route: 'website-disability-resources', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-proposals') {

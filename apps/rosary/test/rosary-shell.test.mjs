@@ -17834,6 +17834,86 @@ test('Rosary vocation directors keeps the overlay when the closed flags are fals
   assert.match(done.status, /Vocation directors stay on the website Worker/i);
 });
 
+function disabilityResourceRow(overrides = {}, omit = []) {
+  const row = {
+    resource_id: 'resource-aaaaaaaa',
+    resource_sent: false,
+    accommodation_promised: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function disabilityResourcePayload(overrides = {}, omit = [], item = disabilityResourceRow()) {
+  const row = {
+    items: item ? [item] : [],
+    resource_sent: false,
+    accommodation_promised: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function disabilityResourceCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectDisabilityResources() { return payload; }
+    }
+  });
+  return shell.openDisabilityResources();
+}
+
+const disabilityResourceFlags = [
+  ['resource_sent', 'resource'],
+  ['accommodation_promised', 'accommodation'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of disabilityResourceFlags) {
+  test(`Rosary disability resources refuses an empty ${label} flag`, async () => {
+    const done = await disabilityResourceCase(disabilityResourcePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website disability resources/i);
+  });
+  test(`Rosary disability resources keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await disabilityResourceCase(disabilityResourcePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Disability resources stay on the website Worker/i);
+  });
+  test(`Rosary disability resources refuses an empty ${label} flag on a resource row`, async () => {
+    const done = await disabilityResourceCase(disabilityResourcePayload({}, [], disabilityResourceRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website disability resources/i);
+  });
+  test(`Rosary disability resources keeps the overlay when a resource row ${label} flag is omitted`, async () => {
+    const done = await disabilityResourceCase(disabilityResourcePayload({}, [], disabilityResourceRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Disability resources stay on the website Worker/i);
+  });
+}
+
+test('Rosary disability resources keeps the overlay when the closed flags are false', async () => {
+  const done = await disabilityResourceCase(disabilityResourcePayload({
+    resource_sent: false,
+    accommodation_promised: false,
+    live_email: false
+  }, [], disabilityResourceRow({
+    resource_sent: false,
+    accommodation_promised: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Disability resources stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

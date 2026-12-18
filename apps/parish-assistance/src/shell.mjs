@@ -524,6 +524,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.live_email || created.emergency || created.aid_promised || (created.status && created.status !== 'SUBMITTED') || created.for_self === false) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (created.status === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (created.category_id && created.category_id !== categoryId) {
           throw new Error('Parish assistance app refused live email.');
         }
@@ -532,6 +535,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (created.faith_scope && created.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (created.faith_scope === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         notes = '';
@@ -604,6 +610,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (created.live_email || created.emergency || created.aid_promised || (created.status && created.status !== 'SUBMITTED') || created.for_self === true) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (created.status === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (created.category_id && created.category_id !== categoryId) {
           throw new Error('Parish assistance app refused live email.');
         }
@@ -612,6 +621,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (created.faith_scope && created.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (created.faith_scope === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         const sentAuthority = `${delegationRelationship} with ${delegationAuthority}. Requesting for another person with their consent. No live email. Not dispatched.`;

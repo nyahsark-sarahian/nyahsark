@@ -426,3 +426,100 @@ test('Parish referral save keeps aid off when the autonomous flag is omitted', a
   assert.equal(done.phase, 'success');
   assert.match(done.status, /No aid promised/i);
 });
+
+function requestRow(extra = {}) {
+  const row = {
+    request_id: 'req-aaaaaaaa',
+    status: 'SUBMITTED',
+    faith_scope: 'CATHOLIC',
+    live_email: false,
+    emergency: false,
+    aid_promised: false,
+    public_directory: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+function requestClient(extra) {
+  return {
+    async createRequest() { return requestRow(extra); },
+    async listMine() { return {items: [], live_email: false, emergency: false, aid_promised: false}; },
+    async getRequest() { return requestRow(); }
+  };
+}
+
+async function submitRequestCase(extra) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: requestClient(extra)
+  });
+  shell.setCategoryId('cat-aaaaaaaa');
+  shell.setNotes('A parish visit.');
+  return shell.submitRequest();
+}
+
+async function submitOnBehalfCase(extra) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: requestClient(extra)
+  });
+  shell.setCategoryId('cat-aaaaaaaa');
+  shell.setNotes('A household visit.');
+  return shell.submitOnBehalf();
+}
+
+test('Parish request save refuses an empty status', async () => {
+  const done = await submitRequestCase({status: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish request save refuses an empty faith scope', async () => {
+  const done = await submitRequestCase({faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish on behalf save refuses an empty status', async () => {
+  const done = await submitOnBehalfCase({status: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish on behalf save refuses an empty faith scope', async () => {
+  const done = await submitOnBehalfCase({faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish request save keeps the request queued when the fields are omitted', async () => {
+  const done = await submitRequestCase({status: 'OMIT', faith_scope: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /human minister/i);
+  assert.match(done.status, /Not emergency dispatch/i);
+});
+
+test('Parish on behalf save keeps the request queued when the fields are omitted', async () => {
+  const done = await submitOnBehalfCase({status: 'OMIT', faith_scope: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /on behalf of another person/i);
+  assert.match(done.status, /queued/i);
+});
+
+test('Parish request save keeps the request queued when the fields stay closed', async () => {
+  const done = await submitRequestCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /human minister/i);
+  assert.match(done.status, /Not emergency dispatch/i);
+});
+
+test('Parish on behalf save keeps the request queued when the fields stay closed', async () => {
+  const done = await submitOnBehalfCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /on behalf of another person/i);
+  assert.match(done.status, /queued/i);
+});

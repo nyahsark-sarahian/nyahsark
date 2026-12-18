@@ -6738,6 +6738,69 @@ test('Rosary vault folders keeps the overlay when stored bytes are zero', async 
   assert.match(done.status, /Vault folders stay on the website Worker/i);
 });
 
+function artisanAbilityRow(overrides = {}, omit = []) {
+  const row = {
+    ability_id: 'ability-aaaaaaaa',
+    ability_used: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanAbilityPayload(overrides = {}, omit = [], item = artisanAbilityRow()) {
+  const row = {
+    items: item ? [item] : [],
+    ability_used: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanAbilityCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanAbilities() { return payload; }
+    }
+  });
+  return shell.openArtisanAbilities();
+}
+
+const artisanAbilityFlags = [
+  ['ability_used', 'ability'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of artisanAbilityFlags) {
+  test(`Rosary artisan abilities refuses an empty ${label} flag`, async () => {
+    const done = await artisanAbilityCase(artisanAbilityPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan abilities/i);
+  });
+  test(`Rosary artisan abilities keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await artisanAbilityCase(artisanAbilityPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan abilities stay on the website Worker/i);
+  });
+  test(`Rosary artisan abilities refuses an empty ${label} flag on an ability row`, async () => {
+    const done = await artisanAbilityCase(artisanAbilityPayload({}, [], artisanAbilityRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan abilities/i);
+  });
+  test(`Rosary artisan abilities keeps the overlay when an ability row ${label} flag is omitted`, async () => {
+    const done = await artisanAbilityCase(artisanAbilityPayload({}, [], artisanAbilityRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan abilities stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

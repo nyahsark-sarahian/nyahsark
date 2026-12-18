@@ -7051,6 +7051,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.finding_published || payload.live_email) {
       throw new Error('Native app refused website curial findings.');
     }
+    if (payload.finding_published === '') {
+      throw new Error('Native app refused website curial findings.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website curial findings.');
+    }
+    const curialFindingItems = Array.isArray(payload.items) ? payload.items : [];
+    if (curialFindingItems.some((item) => item?.finding_published || item?.live_email)) {
+      throw new Error('Native app refused website curial findings.');
+    }
+    if (curialFindingItems.some((item) => item?.finding_published === '')) {
+      throw new Error('Native app refused website curial findings.');
+    }
+    if (curialFindingItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website curial findings.');
+    }
     return {route: 'website-curial-findings', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-evangelization-packets') {

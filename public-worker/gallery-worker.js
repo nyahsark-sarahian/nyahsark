@@ -587,6 +587,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/support-cases': ['GET', 'POST'],
       '/api/app/orders/support-cases/item': ['GET'],
       '/api/app/orders/support-cases/messages': ['POST'],
+      '/api/app/orders/support-cases/messages/open': ['GET'],
       '/api/app/orders/support-cases/messages/command': ['GET'],
       '/api/app/orders/support-cases/staff-notes': ['GET', 'POST'],
       '/api/app/orders/support-cases/open': ['GET', 'POST'],
@@ -9682,6 +9683,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/orders/support-cases/messages/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['CUSTOMER', 'STAFF'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/orders/support-cases/messages/command') {
     if (method !== 'GET') return null;

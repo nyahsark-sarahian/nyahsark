@@ -1498,6 +1498,19 @@
       <button class="button" type="submit">Read export command</button>
     </form>
 
+    <form id="support-message-open-read-form" class="panel">
+      <h2>List visible support messages</h2>
+      <p>Owner only. Lists stored support messages. The message, the case, and the order stay hidden. No email is sent and nothing is charged.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="STAFF">Staff</option>
+          <option value="CUSTOMER">Customer</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List support messages</button>
+      <p id="support-message-open-status" role="status"></p>
+    </form>
     <form id="support-message-command-read-form" class="panel">
       <h2>Read a support message command</h2>
       <p>Owner only. Reads a sandbox customer message that was already recorded. The message, the case, and the order stay hidden. No email is sent and no refund is taken.</p>

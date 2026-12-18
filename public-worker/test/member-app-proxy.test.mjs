@@ -657,6 +657,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /staff-fulfillment-form/);
   assert.match(orders, /\/api\/app\/orders\/staff\/fulfillment/);
   assert.match(orders, /Fulfillment recorded/);
+  assert.match(orders, /support-message-open-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/support-cases\/messages\/open/);
   assert.match(orders, /support-message-command-read-form/);
   assert.match(orders, /\/api\/app\/orders\/support-cases\/messages\/command\?request_id=/);
   assert.match(orders, /The message, the case, and the order stay hidden/);
@@ -14015,6 +14017,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const supportMessageOpen = await proxyPublicRequest(request('/api/app/orders/support-cases/messages/open?status=STAFF'), env);
+  assert.equal(supportMessageOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/support-cases/messages/open');
+  assert.equal(new URL(observed.url).search, '?status=STAFF');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/support-cases/messages/open?foo=1'), env)).status, 404);
   const memberMessageCommand = await proxyPublicRequest(
     request('/api/app/orders/support-cases/messages/command?request_id=csup-http-msg-0001', {headers}),
     env

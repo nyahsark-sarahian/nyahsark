@@ -66,6 +66,7 @@ import {
   upsertCheckoutTaxProfile
 } from '../src/storefront-checkout-context-service.js';
 import {queueOrderConfirmation} from '../src/storefront-order-support-service.js';
+import {addSupportCaseMessage, openSupportCase} from '../src/storefront-order-support-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -57958,4 +57959,76 @@ test('recorded order confirmation is listed after the confirmation', async () =>
   assert.equal((await call(env, '/api/app/orders/confirmations/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/orders/confirmations/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/confirmations/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded support message is listed after the message', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'message-buyer', role: 'BUYER', prefix: 'message-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const messageTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_support_case_messages'
+  ).first())?.n || 0);
+  assert.equal(await messageTotal(), 0);
+  const empty = await call(env, '/api/app/orders/support-cases/messages/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/open', {token: buyer.token})).response.status, 403);
+  const orderRef = 'bench-order-2002';
+  const supportCase = await openSupportCase(env.DB, {
+    requestId: 'message-open-case1',
+    orderRef,
+    subjectSummary: 'Bench case subject'
+  }, ownerActor);
+  assert.equal(supportCase.status, 'OPEN');
+  assert.equal(await messageTotal(), 0);
+  const body = 'Local bench message';
+  const created = await addSupportCaseMessage(env.DB, {
+    requestId: 'message-open-http1',
+    caseId: supportCase.case_id,
+    authorRole: 'STAFF',
+    bodySummary: body
+  }, ownerActor);
+  assert.equal(created.author_role, 'STAFF');
+  assert.equal(created.body_summary, body);
+  assert.equal(await messageTotal(), 1);
+  const open = await call(env, '/api/app/orders/support-cases/messages/open?status=STAFF', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'STAFF');
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.message_id), false);
+  assert.equal(hidden.includes(supportCase.case_id), false);
+  assert.equal(hidden.includes('csupmsg-'), false);
+  assert.equal(hidden.includes('csup-'), false);
+  assert.equal(hidden.includes(body), false);
+  assert.equal(hidden.includes(orderRef), false);
+  assert.equal(hidden.includes('Bench case subject'), false);
+  assert.equal(hidden.includes('CUSTOMER'), false);
+  const stored = await env.DB.prepare(
+    'SELECT case_id, author_role, body_summary FROM commerce_support_case_messages WHERE id=?'
+  ).bind(created.message_id).first();
+  assert.equal(stored.case_id, supportCase.case_id);
+  assert.equal(stored.author_role, 'STAFF');
+  assert.equal(stored.body_summary, body);
+  const customer = await call(env, '/api/app/orders/support-cases/messages/open?status=CUSTOMER', {token: ownerToken});
+  assert.equal(customer.response.status, 200);
+  assert.equal(customer.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/support-cases/messages/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

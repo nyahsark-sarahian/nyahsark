@@ -230,6 +230,29 @@ export async function addSupportCaseMessage(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listSupportCaseMessages(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Support cases are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,case_id,author_role,body_summary
+     FROM commerce_support_case_messages
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    live_email_sent: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      message_id: row.id,
+      case_id: row.case_id,
+      status: row.author_role,
+      body_summary: row.body_summary,
+      live_email_sent: false
+    }))
+  };
+}
+
 export async function requestOrderRefund(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Refunds are temporarily unavailable');
   requireOwner(actor);

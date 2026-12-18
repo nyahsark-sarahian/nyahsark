@@ -637,6 +637,27 @@ async function submitSupport(form) {
   }
 }
 
+document.getElementById('support-message-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const messageStatus = document.getElementById('support-message-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/orders/support-cases/messages/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (messageStatus) {
+      messageStatus.textContent = response.ok
+        ? 'Stored support messages listed. The message stays hidden. No email was sent.'
+        : (payload?.error || 'Stored support messages could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('support-message-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

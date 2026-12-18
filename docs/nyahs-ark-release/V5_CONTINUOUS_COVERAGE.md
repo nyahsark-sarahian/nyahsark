@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Support message open list | Support message open list | LOCAL_TESTED |
 | Order confirmation open list | Order confirmation open list | LOCAL_TESTED |
 | Checkout context open list | Checkout context open list | LOCAL_TESTED |
 | Pastoral role grant open list | Pastoral role grant open list | LOCAL_TESTED |

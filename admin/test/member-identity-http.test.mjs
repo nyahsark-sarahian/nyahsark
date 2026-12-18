@@ -44785,6 +44785,9 @@ test('recorded artisan artifact is read after the artifact POST', async () => {
   const artifactTotal = async () => Number((await env.DB.prepare(
     `SELECT COUNT(*) AS n FROM artisan_artifacts`
   ).first())?.n || 0);
+  const submissionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_submissions`
+  ).first())?.n || 0);
   const boot = await call(env, '/api/app/bootstrap', {
     method: 'POST',
     bootstrap: BOOTSTRAP,
@@ -44838,6 +44841,20 @@ test('recorded artisan artifact is read after the artifact POST', async () => {
     }
   });
   assert.equal(accepted.response.status, 200);
+  assert.equal((await call(env, '/api/app/artisan/submissions/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/submissions/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/submissions/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/submissions/open?status=RECEIVED&status=APPROVED', {token: login.payload.token})).response.status, 404);
+  const receivedEmpty = await call(env, '/api/app/artisan/submissions/open?status=RECEIVED', {token: login.payload.token});
+  assert.equal(receivedEmpty.response.status, 200);
+  assert.equal(receivedEmpty.payload.items.length, 0);
+  assert.equal(await submissionTotal(), 0);
+  assert.equal(receivedEmpty.payload.identity_verification.enabled, false);
+  assert.equal(receivedEmpty.payload.identity_verification.status, 'DISABLED');
+  assert.equal(receivedEmpty.payload.faith_inferred, false);
+  assert.equal(receivedEmpty.payload.live_email_sent, false);
+  assert.equal(receivedEmpty.payload.payment_executed, false);
+  assert.equal(receivedEmpty.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const submissionEmpty = await call(env, '/api/app/artisan/submissions/open?status=APPROVED', {token: login.payload.token});
   assert.equal(submissionEmpty.response.status, 200);
   assert.deepEqual(submissionEmpty.payload.items, []);
@@ -44858,6 +44875,43 @@ test('recorded artisan artifact is read after the artifact POST', async () => {
     }
   });
   assert.equal(submission.response.status, 201);
+  assert.equal(await submissionTotal(), 1);
+  const receivedOpen = await call(env, '/api/app/artisan/submissions/open?status=RECEIVED', {token: login.payload.token});
+  assert.equal(receivedOpen.response.status, 200);
+  assert.equal(receivedOpen.payload.items.length, 1);
+  assert.equal(receivedOpen.payload.items[0].status, 'RECEIVED');
+  assert.equal(receivedOpen.payload.items[0].assisted, false);
+  assert.equal(receivedOpen.payload.items[0].media_scan_state, 'UNAVAILABLE');
+  assert.equal(receivedOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(receivedOpen.payload.items[0].public, false);
+  assert.equal(receivedOpen.payload.items[0].file_uploaded, false);
+  assert.equal(receivedOpen.payload.items[0].faith_inferred, false);
+  assert.equal(receivedOpen.payload.items[0].teaching_authority, false);
+  assert.equal(receivedOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(receivedOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(receivedOpen.payload.items[0].kyc_live, false);
+  assert.equal(receivedOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(receivedOpen.payload.items[0].live_email, false);
+  assert.equal(receivedOpen.payload.items[0].live_payment, false);
+  const receivedText = JSON.stringify(receivedOpen.payload);
+  assert.equal(receivedText.includes('Sandbox submission'), false);
+  assert.equal(receivedText.includes('Sandbox assignment'), false);
+  assert.equal(receivedText.includes('Sandbox note'), false);
+  assert.equal(receivedText.includes('Sandbox artisan'), false);
+  assert.equal(receivedText.includes('artisan-sub-'), false);
+  assert.equal(receivedText.includes('artisan-asg-'), false);
+  assert.equal(receivedText.includes('artisan-person-'), false);
+  assert.equal(receivedText.includes(submission.payload.submission_id), false);
+  assert.equal(receivedText.includes(offer.payload.assignment_id), false);
+  assert.equal((await call(env, '/api/app/artisan/submissions/open?status=IN_REVIEW', {token: login.payload.token})).payload.items.length, 0);
+  const existingReceived = await call(env, '/api/app/artisan/submissions', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingReceived.payload).includes('Sandbox submission'), true);
+  assert.equal(receivedOpen.payload.identity_verification.enabled, false);
+  assert.equal(receivedOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(receivedOpen.payload.faith_inferred, false);
+  assert.equal(receivedOpen.payload.live_email_sent, false);
+  assert.equal(receivedOpen.payload.payment_executed, false);
+  assert.equal(receivedOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const body = {
     request_id: 'arf-art-http01',
     submission_id: submission.payload.submission_id,

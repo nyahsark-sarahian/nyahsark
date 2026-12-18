@@ -3029,6 +3029,28 @@ document.getElementById('review-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('submission-received-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('submission-received-open-status');
+  const scans = new Set(['PENDING', 'CLEAN', 'BLOCKED', 'UNAVAILABLE']);
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/artisan/submissions/open?status=RECEIVED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'RECEIVED' && typeof item?.assisted === 'boolean' && scans.has(item?.media_scan_state) && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Received submissions keep the note hidden.'
+        : (payload?.error || 'Received submissions could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('submission-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

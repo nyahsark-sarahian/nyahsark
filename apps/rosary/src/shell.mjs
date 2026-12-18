@@ -41,6 +41,9 @@ function rejectRosarySettings(row) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Rosary app refused a live reminder channel.');
   }
+  if (row?.faith_scope != null && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
   if (row?.reminders?.enabled === true) {
     throw new Error('Rosary app refused a live reminder channel.');
   }

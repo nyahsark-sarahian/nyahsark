@@ -9495,6 +9495,99 @@ test('Rosary settings save keeps the language when it is omitted', async () => {
   assert.equal(reads, 1);
 });
 
+test('Rosary settings save refuses an empty faith scope', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveSettings() {
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          faith_scope: '',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {channel: 'NONE', enabled: false}
+        };
+      },
+      async getSettings() {
+        reads += 1;
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          faith_scope: 'CATHOLIC',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {channel: 'NONE', enabled: false}
+        };
+      }
+    }
+  });
+  const saved = shell.saveSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary settings save keeps the faith scope when it is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async saveSettings() {
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {channel: 'NONE', enabled: false}
+        };
+      },
+      async getSettings() {
+        reads += 1;
+        return {
+          account_id: 'ros-account-aaaaaaaa',
+          preferred_language: 'en',
+          faith_scope: 'CATHOLIC',
+          large_text: true,
+          high_contrast: true,
+          reduce_motion: true,
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {channel: 'NONE', enabled: false}
+        };
+      }
+    }
+  });
+  const done = await shell.saveSettings();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Language en saved/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary settings reload refuses a different account', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

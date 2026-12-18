@@ -5480,6 +5480,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.verdict_published || payload.live_email) {
       throw new Error('Native app refused website fact-checker sources.');
     }
+    if (payload.verdict_published === '') {
+      throw new Error('Native app refused website fact-checker sources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website fact-checker sources.');
+    }
+    const factSourceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (factSourceItems.some((item) => item?.verdict_published || item?.live_email)) {
+      throw new Error('Native app refused website fact-checker sources.');
+    }
+    if (factSourceItems.some((item) => item?.verdict_published === '')) {
+      throw new Error('Native app refused website fact-checker sources.');
+    }
+    if (factSourceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website fact-checker sources.');
+    }
     return {route: 'website-fact-sources', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-tribunal-documents') {

@@ -7953,6 +7953,69 @@ for (const [key, label] of ethicsDocumentFlags) {
   });
 }
 
+function factSourceRow(overrides = {}, omit = []) {
+  const row = {
+    source_id: 'fact-aaaaaaaa',
+    verdict_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function factSourcePayload(overrides = {}, omit = [], item = factSourceRow()) {
+  const row = {
+    items: item ? [item] : [],
+    verdict_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function factSourceCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFactSources() { return payload; }
+    }
+  });
+  return shell.openFactSources();
+}
+
+const factSourceFlags = [
+  ['verdict_published', 'verdict'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of factSourceFlags) {
+  test(`Rosary fact-checker sources refuses an empty ${label} flag`, async () => {
+    const done = await factSourceCase(factSourcePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website fact-checker sources/i);
+  });
+  test(`Rosary fact-checker sources keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await factSourceCase(factSourcePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Fact-checker sources stay on the website Worker/i);
+  });
+  test(`Rosary fact-checker sources refuses an empty ${label} flag on a source row`, async () => {
+    const done = await factSourceCase(factSourcePayload({}, [], factSourceRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website fact-checker sources/i);
+  });
+  test(`Rosary fact-checker sources keeps the overlay when a source row ${label} flag is omitted`, async () => {
+    const done = await factSourceCase(factSourcePayload({}, [], factSourceRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Fact-checker sources stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

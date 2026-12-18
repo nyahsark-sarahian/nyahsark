@@ -2885,6 +2885,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (statement.donor_reference && statement.donor_reference !== value) {
           throw new Error('Offertory app refused a payment receipt or tax substantiation.');
         }
+        if (statement.donor_reference != null && statement.donor_reference !== value) {
+          throw new Error('Offertory app refused a payment receipt or tax substantiation.');
+        }
         route = 'statement';
         phase = statement.empty || !statement.intent_count ? 'empty' : 'success';
         status = 'Private statement downloaded on this phone. Not a tax claim. No live email.';

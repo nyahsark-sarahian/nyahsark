@@ -81493,6 +81493,125 @@ test('Offertory failed payment list keeps the plan when the status is omitted', 
   assert.equal(reads, 1);
 });
 
+test('Offertory failed payment refuses an empty last payment status', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async recordFailedPayment() {
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', last_payment_status: '', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: []};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', last_payment_status: 'FAILED', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const failed = shell.recordFailedPayment('plan-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await failed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory failed payment keeps the plan when the last payment status is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async recordFailedPayment() {
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: []};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', last_payment_status: 'FAILED', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const done = await shell.recordFailedPayment('plan-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Last provider payment failed/i);
+  assert.equal(reads, 2);
+});
+
+test('Offertory failed payment reload refuses an empty last payment status', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  let statusReads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async recordFailedPayment() {
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', last_payment_status: 'FAILED', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: []};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          status: 'ACTIVE',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false,
+          get last_payment_status() {
+            statusReads += 1;
+            return statusReads <= 3 ? 'FAILED' : '';
+          }
+        };
+      }
+    }
+  });
+  const failed = shell.recordFailedPayment('plan-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await failed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 2);
+});
+
+test('Offertory failed payment reload keeps the plan when the last payment status is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async recordFailedPayment() {
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', last_payment_status: 'FAILED', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      },
+      async listRecurringPlans() {
+        reads += 1;
+        return {items: []};
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {plan_id: 'plan-aaaaaaaa', status: 'ACTIVE', charged: false, payment_attempted: false, scheduled_charge_enabled: false};
+      }
+    }
+  });
+  const done = await shell.recordFailedPayment('plan-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Last provider payment failed/i);
+  assert.equal(reads, 2);
+});
+
 test('Offertory budget save refuses settled cents', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

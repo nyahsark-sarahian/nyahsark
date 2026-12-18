@@ -5833,6 +5833,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.appointment_sent || payload.live_email) {
       throw new Error('Native app refused website clergy appointments.');
     }
+    if (payload.appointment_sent === '') {
+      throw new Error('Native app refused website clergy appointments.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website clergy appointments.');
+    }
+    const clergyAppointmentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (clergyAppointmentItems.some((item) => item?.appointment_sent || item?.live_email)) {
+      throw new Error('Native app refused website clergy appointments.');
+    }
+    if (clergyAppointmentItems.some((item) => item?.appointment_sent === '')) {
+      throw new Error('Native app refused website clergy appointments.');
+    }
+    if (clergyAppointmentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website clergy appointments.');
+    }
     return {route: 'website-clergy-appointments', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-crisis-alerts') {

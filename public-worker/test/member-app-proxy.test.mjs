@@ -1453,6 +1453,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /material-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/materials/);
   assert.match(artisan, /incident-list/);
+  assert.match(artisan, /incident-open-read-form/);
   assert.match(artisan, /incident-recorded-read-form/);
   assert.match(artisan, /incident-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/incidents/);
@@ -5075,6 +5076,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(materialsPost.status, 200);
+  const incidentOpen = await proxyPublicRequest(request('/api/app/artisan/incidents/open?status=ROUTED'), env);
+  assert.equal(incidentOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/incidents/open');
+  assert.equal(new URL(observed.url).search, '?status=ROUTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/incidents/open?status=ROUTED&foo=1'), env)).status, 404);
   const incidentsList = await proxyPublicRequest(request('/api/app/artisan/incidents'), env);
   assert.equal(incidentsList.status, 200);
   const artisanIncidentRecord = await proxyPublicRequest(

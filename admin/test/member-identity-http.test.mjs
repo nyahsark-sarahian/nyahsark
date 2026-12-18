@@ -40313,6 +40313,23 @@ test('recorded artisan privacy incident is read after the incident POST', async 
   });
   assert.equal(empty.response.status, 400);
   assert.equal(await incidentTotal(), 0);
+  assert.equal((await call(env, '/api/app/artisan/incidents/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/incidents/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/incidents/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/incidents/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/incidents/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/incidents/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/incidents/open?status=ROUTED&status=REPORTED', {token: login.payload.token})).response.status, 404);
+  const emptyIncidentOpen = await call(env, '/api/app/artisan/incidents/open', {token: login.payload.token});
+  assert.equal(emptyIncidentOpen.response.status, 200);
+  assert.equal(emptyIncidentOpen.payload.items.length, 0);
+  assert.equal(await incidentTotal(), 0);
+  assert.equal(emptyIncidentOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyIncidentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyIncidentOpen.payload.faith_inferred, false);
+  assert.equal(emptyIncidentOpen.payload.live_email_sent, false);
+  assert.equal(emptyIncidentOpen.payload.payment_executed, false);
+  assert.equal(emptyIncidentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/incidents', {
     method: 'POST',
     token: login.payload.token,
@@ -40362,6 +40379,7 @@ test('recorded artisan privacy incident is read after the incident POST', async 
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await incidentTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/incidents/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/incidents/recorded?request_id=prv-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -40414,6 +40432,35 @@ test('recorded artisan privacy incident is read after the incident POST', async 
   const commandText = JSON.stringify(commandStill.payload);
   assert.equal(commandText.includes(stored.summary), false);
   assert.equal(commandText.includes(stored.id), false);
+  const incidentOpen = await call(env, '/api/app/artisan/incidents/open?status=ROUTED', {token: login.payload.token});
+  assert.equal(incidentOpen.response.status, 200);
+  assert.equal(incidentOpen.payload.items.length, 1);
+  assert.equal(incidentOpen.payload.items[0].status, 'ROUTED');
+  assert.equal(incidentOpen.payload.items[0].human_appeal_available, true);
+  assert.equal(incidentOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(incidentOpen.payload.items[0].public, false);
+  assert.equal(incidentOpen.payload.items[0].file_uploaded, false);
+  assert.equal(incidentOpen.payload.items[0].faith_inferred, false);
+  assert.equal(incidentOpen.payload.items[0].teaching_authority, false);
+  assert.equal(incidentOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(incidentOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(incidentOpen.payload.items[0].kyc_live, false);
+  assert.equal(incidentOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(incidentOpen.payload.items[0].live_email, false);
+  assert.equal(incidentOpen.payload.items[0].live_payment, false);
+  const incidentOpenText = JSON.stringify(incidentOpen.payload);
+  assert.equal(incidentOpenText.includes('Sandbox incident'), false);
+  assert.equal(incidentOpenText.includes('artisan-prv-'), false);
+  assert.equal(incidentOpenText.includes(stored.id), false);
+  assert.equal((await call(env, '/api/app/artisan/incidents/open?status=REPORTED', {token: login.payload.token})).payload.items.length, 0);
+  const existingIncidents = await call(env, '/api/app/artisan/incidents', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingIncidents.payload).includes(stored.id), true);
+  assert.equal(incidentOpen.payload.identity_verification.enabled, false);
+  assert.equal(incidentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(incidentOpen.payload.faith_inferred, false);
+  assert.equal(incidentOpen.payload.live_email_sent, false);
+  assert.equal(incidentOpen.payload.payment_executed, false);
+  assert.equal(incidentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan material reservation is read after the material POST', async () => {

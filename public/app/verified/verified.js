@@ -256,6 +256,28 @@ document.getElementById('register-form')?.addEventListener('submit', async (even
   }
 });
 
+document.getElementById('check-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('check-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/verified/checks/open?result=UNKNOWN');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const results = new Set(['AUTHENTIC', 'UNKNOWN', 'MISMATCH']);
+    const safe = items?.every((item) => results.has(item?.result) && item?.announcement_matched === (item?.result === 'AUTHENTIC') && item?.faith_scope === 'CATHOLIC' && item?.live === false && item?.kyc_live === false && item?.payments_enabled === false && item?.public === false && item?.file_uploaded === false && item?.faith_inferred === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.kyc_live === false && payload.payments_enabled === false && payload.identity_verification?.enabled === false
+        ? 'Visible checks keep the submitted code hidden.'
+        : (payload?.error || 'Visible checks could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('check-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

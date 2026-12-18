@@ -1065,6 +1065,7 @@ function publicRoute(pathname, method) {
       '/api/app/contractor/seller': ['GET'],
       '/api/app/contractor/protections': ['GET'],
       '/api/app/verified/checks': ['GET', 'POST'],
+      '/api/app/verified/checks/open': ['GET'],
       '/api/app/verified/checks/command': ['GET'],
       '/api/app/verified/checks/recorded': ['GET'],
       '/api/app/verified/check': ['GET'],
@@ -7342,6 +7343,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/verified/checks/open') {
+    if (method !== 'GET') return null;
+    const result = params.get('result');
+    if (params.getAll('result').length > 1) return null;
+    if (result && !['AUTHENTIC', 'UNKNOWN', 'MISMATCH'].includes(result)) return null;
+    if ([...params.keys()].some((key) => key !== 'result')) return null;
+    if (!result) return '';
+    return `?result=${encodeURIComponent(result)}`;
   }
   if (url.pathname === '/api/app/verified/checks/recorded') {
     if (!params.has('request_id')) return null;

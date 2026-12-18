@@ -1536,6 +1536,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(html, /\/app\/support-toolkit/);
   assert.match(html, /\/app\/volunteer/);
   assert.match(verified, /\/api\/app\/verified\/checks/);
+  assert.match(verified, /check-open-read-form/);
   assert.match(verified, /check-recorded-read-form/);
   assert.match(verified, /check-command-read-form/);
   assert.match(verified, /\/api\/app\/verified\/check/);
@@ -5925,6 +5926,14 @@ test('member listing, folder, and submission searches fail closed except exact T
     body: '{}'
   }), env);
   assert.equal(verifiedCheckPost.status, 200);
+  const verifiedCheckOpen = await proxyPublicRequest(
+    request('/api/app/verified/checks/open?result=UNKNOWN'),
+    env
+  );
+  assert.equal(verifiedCheckOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/verified/checks/open');
+  assert.equal(new URL(observed.url).search, '?result=UNKNOWN');
+  assert.equal((await proxyPublicRequest(request('/api/app/verified/checks/open?result=UNKNOWN&foo=1'), env)).status, 404);
   const verifiedCheckRecord = await proxyPublicRequest(
     request('/api/app/verified/checks/recorded?request_id=vchk-art-http1'),
     env

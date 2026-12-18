@@ -5079,6 +5079,25 @@ test('recorded verified check is read after the check POST', async () => {
   });
   assert.equal(yiddish.response.status, 403);
   assert.equal(await checkTotal(), 0);
+  assert.equal((await call(env, '/api/app/verified/checks/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/checks/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/checks/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/verified/checks/open?result=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/checks/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/checks/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/verified/checks/open?result=UNKNOWN&result=AUTHENTIC', {token: login.payload.token})).response.status, 404);
+  const emptyCheckOpen = await call(env, '/api/app/verified/checks/open', {token: login.payload.token});
+  assert.equal(emptyCheckOpen.response.status, 200);
+  assert.equal(emptyCheckOpen.payload.items.length, 0);
+  assert.equal(await checkTotal(), 0);
+  assert.equal(emptyCheckOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCheckOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCheckOpen.payload.faith_inferred, false);
+  assert.equal(emptyCheckOpen.payload.live_email_sent, false);
+  assert.equal(emptyCheckOpen.payload.payment_executed, false);
+  assert.equal(emptyCheckOpen.payload.kyc_live, false);
+  assert.equal(emptyCheckOpen.payload.payments_enabled, false);
+  assert.equal(emptyCheckOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyer = await call(env, '/api/app/members', {
     method: 'POST',
     token: login.payload.token,
@@ -5100,6 +5119,7 @@ test('recorded verified check is read after the check POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/verified/checks/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerPost = await call(env, '/api/app/verified/checks', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -5158,6 +5178,47 @@ test('recorded verified check is read after the check POST', async () => {
   assert.equal(hidden.includes('vcc-chk-'), false);
   assert.equal(hidden.includes('vchk-code-0001'), false);
   assert.equal(hidden.includes('No matching authenticated'), false);
+  const checkOpen = await call(env, '/api/app/verified/checks/open?result=UNKNOWN', {token: login.payload.token});
+  assert.equal(checkOpen.response.status, 200);
+  assert.equal(checkOpen.payload.items.length, 1);
+  assert.equal(checkOpen.payload.items[0].result, 'UNKNOWN');
+  assert.equal(checkOpen.payload.items[0].announcement_matched, false);
+  assert.equal(checkOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(checkOpen.payload.items[0].live, false);
+  assert.equal(checkOpen.payload.items[0].kyc_live, false);
+  assert.equal(checkOpen.payload.items[0].payments_enabled, false);
+  assert.equal(checkOpen.payload.items[0].public, false);
+  assert.equal(checkOpen.payload.items[0].file_uploaded, false);
+  assert.equal(checkOpen.payload.items[0].faith_inferred, false);
+  assert.equal(checkOpen.payload.items[0].teaching_authority, false);
+  assert.equal(checkOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(checkOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(checkOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(checkOpen.payload.items[0].live_email, false);
+  assert.equal(checkOpen.payload.items[0].live_payment, false);
+  const checkOpenText = JSON.stringify(checkOpen.payload);
+  assert.equal(checkOpenText.includes('vchk-code-0001'), false);
+  assert.equal(checkOpenText.includes('vchk-code-buy1'), false);
+  assert.equal(checkOpenText.includes('No matching authenticated'), false);
+  assert.equal(checkOpenText.includes('vcc-chk-'), false);
+  assert.equal(checkOpenText.includes('submitted_code'), false);
+  assert.equal(checkOpenText.includes('evidence_summary'), false);
+  assert.equal(checkOpenText.includes('check_id'), false);
+  assert.equal(checkOpenText.includes('announcement_id'), false);
+  assert.equal(checkOpenText.includes('HEBREW_JEWISH'), false);
+  assert.equal((await call(env, '/api/app/verified/checks/open?result=AUTHENTIC', {token: login.payload.token})).payload.items.length, 0);
+  assert.equal(checkOpen.payload.identity_verification.enabled, false);
+  assert.equal(checkOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(checkOpen.payload.faith_inferred, false);
+  assert.equal(checkOpen.payload.live_email_sent, false);
+  assert.equal(checkOpen.payload.payment_executed, false);
+  assert.equal(checkOpen.payload.kyc_live, false);
+  assert.equal(checkOpen.payload.payments_enabled, false);
+  assert.equal(checkOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const existingChecks = await call(env, '/api/app/verified/checks', {token: login.payload.token});
+  assert.equal(existingChecks.response.status, 200);
+  assert.equal(JSON.stringify(existingChecks.payload).includes('vchk-code-0001'), true);
+  assert.equal(JSON.stringify(existingChecks.payload).includes('vchk-code-buy1'), false);
   const command = await call(env, '/api/app/verified/checks/command?request_id=vchk-art-http1', {
     token: login.payload.token
   });

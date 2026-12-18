@@ -1720,6 +1720,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault': ['GET'],
       '/api/app/vault/folders': ['GET', 'POST'],
       '/api/app/vault/folders/command': ['GET'],
+      '/api/app/vault/folders/recorded': ['GET'],
       '/api/app/vault/documents': ['GET', 'POST'],
       '/api/app/vault/documents/command': ['GET'],
       '/api/app/vault/folder': ['GET'],
@@ -5705,6 +5706,12 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!requestId || params.getAll('request_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
+    return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/vault/folders/recorded') {
+    if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;
+    const requestId = url.searchParams.get('request_id') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
   }
   if (url.pathname === '/api/app/vault/folders/command') {

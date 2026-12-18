@@ -1065,6 +1065,27 @@ document.getElementById('ip-form')?.addEventListener('submit', async (event) => 
   }
 });
 
+document.getElementById('vault-folder-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/vault/folders/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('folder-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored folder read. The folder, project, and folder name stay hidden. No file is uploaded.'
+        : (payload?.error || 'The stored folder could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('folder-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -5,6 +5,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {ensureSchema, resetSchemaReadinessForTest} from '../src/schema.js';
 import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createParishServiceCategory} from '../src/parish-assistance-category-service.js';
+import {createVaultProject} from '../src/vault-project-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -760,6 +761,170 @@ test('recorded denied sign-in command is read after the failed session POST', as
   });
   assert.equal(still.response.status, 200);
   assert.equal(still.payload.action, 'AUTH_DENIED');
+});
+
+test('recorded vault folder is read after the folder POST', async () => {
+  const {env} = await fixture();
+  const folderTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vault_folders`
+  ).first())?.n || 0);
+  const folderBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    project_id: 'vfld-miss-0001',
+    display_name: 'Sandbox folder',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vfld-boot-001', handle: 'vfld-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vfld-login-01', handle: 'vfld-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vfld-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const shortProject = await call(env, '/api/app/vault/folders', {
+    method: 'POST',
+    token: login.payload.token,
+    body: folderBody('vfld-prj-0001', {project_id: 'short'})
+  });
+  assert.equal(shortProject.response.status, 400);
+  assert.equal(await folderTotal(), 0);
+  const emptyName = await call(env, '/api/app/vault/folders', {
+    method: 'POST',
+    token: login.payload.token,
+    body: folderBody('vfld-nam-0001', {display_name: ' '})
+  });
+  assert.equal(emptyName.response.status, 400);
+  assert.equal(await folderTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vfld-buyer-01', handle: 'vfld-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vfld-blogin01', handle: 'vfld-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vfld-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/vault/folders', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: folderBody('vfld-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await folderTotal(), 0);
+  const project = await createVaultProject(env.DB, {
+    requestId: 'vfld-set-0001',
+    publicSlug: 'sandbox-folder-project',
+    displayName: 'Sandbox vault project'
+  }, {subject: 'vault-owner-1', ownerSubject: 'vault-owner-1'});
+  assert.equal(project.status, 'ACTIVE');
+  const missing = await call(env, '/api/app/vault/folders', {
+    method: 'POST',
+    token: login.payload.token,
+    body: folderBody('vfld-mis-0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await folderTotal(), 0);
+  const created = await call(env, '/api/app/vault/folders', {
+    method: 'POST',
+    token: login.payload.token,
+    body: folderBody('vfld-art-http1', {project_id: project.project_id})
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'ACTIVE');
+  assert.equal(await folderTotal(), 1);
+  const replay = await call(env, '/api/app/vault/folders', {
+    method: 'POST',
+    token: login.payload.token,
+    body: folderBody('vfld-art-http1', {project_id: project.project_id})
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await folderTotal(), 1);
+  const changedName = await call(env, '/api/app/vault/folders', {
+    method: 'POST',
+    token: login.payload.token,
+    body: folderBody('vfld-art-http1', {project_id: project.project_id, display_name: 'Changed folder'})
+  });
+  assert.equal(changedName.response.status, 409);
+  assert.equal(await folderTotal(), 1);
+  const setupRead = await call(env, '/api/app/vault/folders/recorded?request_id=vfld-set-0001', {
+    token: login.payload.token
+  });
+  assert.equal(setupRead.response.status, 404);
+  const buyerRead = await call(env, '/api/app/vault/folders/recorded?request_id=vfld-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/vault/folders/recorded?request_id=vfld-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/vault/folders/recorded?request_id=vfld-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/vault/folders/recorded?request_id=vfld-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'ACTIVE');
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_inferred, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('vault-folder-'), false);
+  assert.equal(hidden.includes('vault-proj-'), false);
+  assert.equal(hidden.includes('Sandbox folder'), false);
+  const command = await call(env, '/api/app/vault/folders/command?request_id=vfld-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'ACTIVE');
+  assert.equal(command.payload.file_uploaded, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM vault_folder_commands WHERE request_id=? AND action='CREATE'`
+  ).bind('vfld-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'ACTIVE');
+  assert.equal(storedResult.display_name, 'Sandbox folder');
+  assert.equal(storedResult.parent_id, null);
+  assert.equal(typeof storedResult.content_hash, 'string');
+  const storedFolder = await env.DB.prepare(
+    `SELECT status, parent_id FROM vault_folders WHERE id=?`
+  ).bind(created.payload.folder_id).first();
+  assert.equal(storedFolder?.status, 'ACTIVE');
+  assert.equal(storedFolder?.parent_id, null);
+  const projectRow = await env.DB.prepare(
+    `SELECT status FROM vault_projects WHERE id=?`
+  ).bind(project.project_id).first();
+  assert.equal(projectRow?.status, 'ACTIVE');
 });
 
 test('recorded curial revision is read after the revision POST', async () => {

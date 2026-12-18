@@ -42471,6 +42471,23 @@ test('recorded artisan skills progress is read after the progress POST', async (
   });
   assert.equal(graded.response.status, 400);
   assert.equal(await progressTotal(), 0);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/open?status=STARTED&status=COMPLETED', {token: login.payload.token})).response.status, 404);
+  const emptyProgressOpen = await call(env, '/api/app/artisan/skills/progress/open', {token: login.payload.token});
+  assert.equal(emptyProgressOpen.response.status, 200);
+  assert.equal(emptyProgressOpen.payload.items.length, 0);
+  assert.equal(await progressTotal(), 0);
+  assert.equal(emptyProgressOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyProgressOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyProgressOpen.payload.faith_inferred, false);
+  assert.equal(emptyProgressOpen.payload.live_email_sent, false);
+  assert.equal(emptyProgressOpen.payload.payment_executed, false);
+  assert.equal(emptyProgressOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/skills/progress', {
     method: 'POST',
     token: login.payload.token,
@@ -42527,6 +42544,7 @@ test('recorded artisan skills progress is read after the progress POST', async (
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await progressTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/skills/progress/recorded?request_id=skg-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -42583,6 +42601,47 @@ test('recorded artisan skills progress is read after the progress POST', async (
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.enrollment_id), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.module_id), false);
+  const progressOpen = await call(env, '/api/app/artisan/skills/progress/open?status=STARTED', {token: login.payload.token});
+  assert.equal(progressOpen.response.status, 200);
+  assert.equal(progressOpen.payload.items.length, 1);
+  assert.equal(progressOpen.payload.items[0].status, 'STARTED');
+  assert.equal(progressOpen.payload.items[0].reviewed_by_staff, false);
+  assert.equal(progressOpen.payload.items[0].punitive_grading, false);
+  assert.equal(progressOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(progressOpen.payload.items[0].public, false);
+  assert.equal(progressOpen.payload.items[0].file_uploaded, false);
+  assert.equal(progressOpen.payload.items[0].faith_inferred, false);
+  assert.equal(progressOpen.payload.items[0].teaching_authority, false);
+  assert.equal(progressOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(progressOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(progressOpen.payload.items[0].kyc_live, false);
+  assert.equal(progressOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(progressOpen.payload.items[0].live_email, false);
+  assert.equal(progressOpen.payload.items[0].live_payment, false);
+  const progressOpenText = JSON.stringify(progressOpen.payload);
+  assert.equal(progressOpenText.includes('Sandbox artisan'), false);
+  assert.equal(progressOpenText.includes('Sandbox program'), false);
+  assert.equal(progressOpenText.includes('Sandbox module'), false);
+  assert.equal(progressOpenText.includes('Sandbox summary'), false);
+  assert.equal(progressOpenText.includes('Sandbox notes'), false);
+  assert.equal(progressOpenText.includes('Sandbox body'), false);
+  assert.equal(progressOpenText.includes('artisan-skg-'), false);
+  assert.equal(progressOpenText.includes('artisan-ske-'), false);
+  assert.equal(progressOpenText.includes('artisan-skm-'), false);
+  assert.equal(progressOpenText.includes(stored.id), false);
+  assert.equal(progressOpenText.includes(stored.enrollment_id), false);
+  assert.equal(progressOpenText.includes(stored.module_id), false);
+  assert.equal((await call(env, '/api/app/artisan/skills/progress/open?status=COMPLETED', {token: login.payload.token})).payload.items.length, 0);
+  const existingProgress = await call(env, '/api/app/artisan/skills/progress', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingProgress.payload).includes(stored.module_id), true);
+  const existingModules = await call(env, '/api/app/artisan/skills/modules', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingModules.payload).includes('Sandbox module'), true);
+  assert.equal(progressOpen.payload.identity_verification.enabled, false);
+  assert.equal(progressOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(progressOpen.payload.faith_inferred, false);
+  assert.equal(progressOpen.payload.live_email_sent, false);
+  assert.equal(progressOpen.payload.payment_executed, false);
+  assert.equal(progressOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan skills enrollment is read after the enrollment POST', async () => {

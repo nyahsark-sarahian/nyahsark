@@ -1324,6 +1324,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/skills\/modules/);
   assert.match(artisan, /\/api\/app\/artisan\/skills\/module/);
   assert.match(artisan, /skills-progress-form/);
+  assert.match(artisan, /skills-progress-open-read-form/);
   assert.match(artisan, /skills-progress-recorded-read-form/);
   assert.match(artisan, /skills-progress-command-read-form/);
   assert.match(artisan, /Record skills progress/);
@@ -4496,6 +4497,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(skillsModule.status, 200);
   assert.equal(new URL(observed.url).search, '?module_id=artisan-skm-module-0000000001');
   assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/module?foo=1'), env)).status, 404);
+  const skillsProgressOpen = await proxyPublicRequest(request('/api/app/artisan/skills/progress/open?status=STARTED'), env);
+  assert.equal(skillsProgressOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/skills/progress/open');
+  assert.equal(new URL(observed.url).search, '?status=STARTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/skills/progress/open?status=STARTED&foo=1'), env)).status, 404);
   const skillsProgressList = await proxyPublicRequest(request('/api/app/artisan/skills/progress'), env);
   assert.equal(skillsProgressList.status, 200);
   const artisanSkillsProgressRecord = await proxyPublicRequest(

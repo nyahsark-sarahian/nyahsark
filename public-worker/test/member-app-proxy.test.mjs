@@ -2050,6 +2050,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(curia, /This is website remaining PRD, not the Parish assistance mobile app/);
   assert.match(curia, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(curia), false);
+  assert.match(rights, /archive-rights-work-open-read-form/);
+  assert.match(rights, /\/api\/app\/archive-rights\/works\/open\?status=REGISTERED/);
   assert.match(rights, /archive-rights-work-recorded-read-form/);
   assert.match(rights, /work-command-read-form/);
   assert.match(rights, /assertion-command-read-form/);
@@ -9253,6 +9255,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/works/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=rwrk-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/works/recorded?request_id=rwrk-art-http1&foo=1'), env)).status, 404);
+  const rightsWorkOpen = await proxyPublicRequest(request('/api/app/archive-rights/works/open?status=REGISTERED'), env);
+  assert.equal(rightsWorkOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/works/open');
+  assert.equal(new URL(observed.url).search, '?status=REGISTERED');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-rights/works/open?status=REGISTERED&foo=1'), env)).status, 404);
   const rightsWorkCommand = await proxyPublicRequest(request('/api/app/archive-rights/works/command?request_id=http-rgt-wrk-000000001'), env);
   assert.equal(rightsWorkCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-rights/works/command');

@@ -1473,6 +1473,7 @@ function publicRoute(pathname, method) {
       '/api/app/archive-rights/works': ['GET', 'POST'],
       '/api/app/archive-rights/works/command': ['GET'],
       '/api/app/archive-rights/works/recorded': ['GET'],
+      '/api/app/archive-rights/works/open': ['GET'],
       '/api/app/archive-rights/work': ['GET'],
       '/api/app/archive-rights/assertions': ['GET', 'POST'],
       '/api/app/archive-rights/assertions/command': ['GET'],
@@ -5053,6 +5054,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/archive-rights/works/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['REGISTERED', 'RESEARCHING', 'RESTRICTED', 'ARCHIVED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/archive-rights/works/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

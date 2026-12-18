@@ -32788,6 +32788,23 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
     {token: buyer.token}
   )).response.status, 200);
   assert.equal('message_summary' in (await call(env, '/api/app/crisis-coordination/alerts', {token: buyer.token})).payload.items[0], false);
+  assert.equal(Number((await env.DB.prepare(`SELECT COUNT(*) AS n FROM crisis_tasks`).first())?.n || 0), 0);
+  assert.equal((await call(env, '/api/app/crisis-coordination/tasks/open', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/crisis-coordination/tasks/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/tasks/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/tasks/open?storefront=hebrew', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/crisis-coordination/tasks/open?status=OPEN', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/tasks/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/crisis-coordination/tasks/open?status=ASSIGNED&status=COMPLETED', {token: ownerToken})).response.status, 404);
+  const emptyCrisisTaskOpen = await call(env, '/api/app/crisis-coordination/tasks/open', {token: ownerToken});
+  assert.equal(emptyCrisisTaskOpen.response.status, 200);
+  assert.equal(emptyCrisisTaskOpen.payload.items.length, 0);
+  assert.equal(emptyCrisisTaskOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCrisisTaskOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCrisisTaskOpen.payload.faith_inferred, false);
+  assert.equal(emptyCrisisTaskOpen.payload.live_email_sent, false);
+  assert.equal(emptyCrisisTaskOpen.payload.payment_executed, false);
+  assert.equal(emptyCrisisTaskOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const crisisTask = await call(env, '/api/app/crisis-coordination/tasks', {
     method: 'POST',
     token: ownerToken,
@@ -32877,6 +32894,26 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(taskList.payload.items[0].capacity_fabricated, false);
   assert.equal(taskList.payload.items[0].task_id, crisisTask.payload.task_id);
   assert.equal(taskList.payload.items[0].incident_id, crisisIncident.payload.incident_id);
+  const crisisTaskOpen = await call(env, '/api/app/crisis-coordination/tasks/open?status=ASSIGNED', {token: ownerToken});
+  assert.equal(crisisTaskOpen.response.status, 200);
+  assert.equal(crisisTaskOpen.payload.items.length, 1);
+  assert.equal(crisisTaskOpen.payload.items.every((item) => item.status === 'ASSIGNED' && item.version === 1 && item.capacity_fabricated === false && item.faith_scope === 'CATHOLIC' && item.emergency_dispatch === false && item.automation_dispatch === false && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const crisisTaskOpenText = JSON.stringify(crisisTaskOpen.payload);
+  assert.equal(crisisTaskOpenText.includes('Confirm the building'), false);
+  assert.equal(crisisTaskOpenText.includes(crisisTask.payload.task_id), false);
+  assert.equal(crisisTaskOpenText.includes(crisisIncident.payload.incident_id), false);
+  assert.equal(crisisTaskOpenText.includes(taskPrior.assignee_subject), false);
+  assert.equal(crisisTaskOpenText.includes('crs-tsk-'), false);
+  assert.equal((await call(env, '/api/app/crisis-coordination/tasks/open?status=COMPLETED', {token: ownerToken})).payload.items.length, 0);
+  assert.equal(JSON.stringify(taskList.payload).includes(crisisTask.payload.task_id), true);
+  const incidentAfterTask = await env.DB.prepare(`SELECT status FROM crisis_incidents WHERE id=?`).bind(crisisIncident.payload.incident_id).first();
+  assert.equal(incidentAfterTask.status, 'DECLARED');
+  assert.equal(crisisTaskOpen.payload.identity_verification.enabled, false);
+  assert.equal(crisisTaskOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(crisisTaskOpen.payload.faith_inferred, false);
+  assert.equal(crisisTaskOpen.payload.live_email_sent, false);
+  assert.equal(crisisTaskOpen.payload.payment_executed, false);
+  assert.equal(crisisTaskOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const alertCommandAfterTask = await call(env, '/api/app/crisis-coordination/alerts/command?request_id=http-crs-alt-000000001', {token: ownerToken});
   assert.equal(alertCommandAfterTask.response.status, 200);
   assert.equal(alertCommandAfterTask.payload.action, 'QUEUE_ALERT');

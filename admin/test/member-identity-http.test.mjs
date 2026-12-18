@@ -974,6 +974,230 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded archive permission request is read after the permission POST', async () => {
+  const {env} = await fixture();
+  const permissionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM archive_rights_permission_requests`
+  ).first())?.n || 0);
+  const permissionBody = (requestId, workId, extra = {}) => ({
+    request_id: requestId,
+    work_id: workId,
+    intended_use_summary: 'Sandbox intended use',
+    territory_label: 'Sandbox territory',
+    term_label: 'Sandbox term',
+    media_label: 'Sandbox media',
+    audience_label: 'Sandbox audience',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'rprm-boot-001', handle: 'rprm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rprm-login-01', handle: 'rprm-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rprm-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const shortRequest = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('short', 'rprm-miss-0001')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await permissionTotal(), 0);
+  const shortWork = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-wrk-0001', 'short')
+  });
+  assert.equal(shortWork.response.status, 400);
+  assert.equal(await permissionTotal(), 0);
+  const hebrew = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-heb-0001', 'rprm-miss-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await permissionTotal(), 0);
+  const yiddish = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-yid-0001', 'rprm-miss-0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await permissionTotal(), 0);
+  const photo = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-pht-0001', 'rprm-miss-0001', {photo: 'image'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await permissionTotal(), 0);
+  const autonomous = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-aut-0001', 'rprm-miss-0001', {autonomous: true})
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await permissionTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'rprm-buyer-01', handle: 'rprm-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'rprm-blogin01', handle: 'rprm-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'rprm-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: permissionBody('rprm-buyer-02', 'rprm-miss-0001')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await permissionTotal(), 0);
+  const missing = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-mis-0001', 'rprm-miss-0001')
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await permissionTotal(), 0);
+  const work = await call(env, '/api/app/archive-rights/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'rprm-wrk-0002',
+      public_slug: 'sandbox-permission-work',
+      title: 'Sandbox permission work',
+      work_type: 'hymn',
+      creator_label: 'Sandbox creator'
+    }
+  });
+  assert.equal(work.response.status, 201);
+  assert.equal(await permissionTotal(), 0);
+  const emptyUse = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-use-0001', work.payload.work_id, {intended_use_summary: '   '})
+  });
+  assert.equal(emptyUse.response.status, 400);
+  assert.equal(await permissionTotal(), 0);
+  const emptyTerritory = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-ter-0001', work.payload.work_id, {territory_label: '   '})
+  });
+  assert.equal(emptyTerritory.response.status, 400);
+  assert.equal(await permissionTotal(), 0);
+  const created = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-art-http1', work.payload.work_id)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'SUBMITTED');
+  assert.equal(created.payload.legal_ownership_claimed, false);
+  assert.equal(created.payload.file_uploaded, false);
+  assert.equal(await permissionTotal(), 1);
+  const replay = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-art-http1', work.payload.work_id)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await permissionTotal(), 1);
+  const changedUse = await call(env, '/api/app/archive-rights/permissions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: permissionBody('rprm-art-http1', work.payload.work_id, {intended_use_summary: 'Changed intended use'})
+  });
+  assert.equal(changedUse.response.status, 409);
+  assert.equal(await permissionTotal(), 1);
+  const buyerRead = await call(env, '/api/app/archive-rights/permissions/recorded?request_id=rprm-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/archive-rights/permissions/recorded?request_id=rprm-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/archive-rights/permissions/recorded?request_id=rprm-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/archive-rights/permissions/recorded?request_id=rprm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'SUBMITTED');
+  assert.equal(read.payload.legal_ownership_claimed, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('rgt-prm-'), false);
+  assert.equal(hidden.includes('rgt-wrk-'), false);
+  assert.equal(hidden.includes('Sandbox intended use'), false);
+  assert.equal(hidden.includes('Sandbox territory'), false);
+  assert.equal(hidden.includes('Sandbox audience'), false);
+  const command = await call(env, '/api/app/archive-rights/permissions/command?request_id=rprm-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'SUBMITTED');
+  assert.equal(command.payload.action, 'OPEN_PERMISSION_REQUEST');
+  assert.equal(command.payload.legal_ownership_claimed, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM archive_rights_commands WHERE request_id=? AND action='OPEN_PERMISSION_REQUEST'`
+  ).bind('rprm-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'SUBMITTED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.intended_use_summary, 'Sandbox intended use');
+  assert.equal(storedResult.territory_label, 'Sandbox territory');
+  assert.equal(storedResult.term_label, 'Sandbox term');
+  assert.equal(storedResult.media_label, 'Sandbox media');
+  assert.equal(storedResult.audience_label, 'Sandbox audience');
+  assert.equal(storedResult.work_id, work.payload.work_id);
+  const storedPermission = await env.DB.prepare(
+    `SELECT status, faith_scope, intended_use_summary, work_id FROM archive_rights_permission_requests WHERE id=?`
+  ).bind(created.payload.permission_request_id).first();
+  assert.equal(storedPermission?.status, 'SUBMITTED');
+  assert.equal(storedPermission?.faith_scope, 'CATHOLIC');
+  assert.equal(storedPermission?.intended_use_summary, 'Sandbox intended use');
+  assert.equal(storedPermission?.work_id, work.payload.work_id);
+  const storedWork = await env.DB.prepare(
+    `SELECT status FROM archive_rights_works WHERE id=?`
+  ).bind(work.payload.work_id).first();
+  assert.equal(storedWork?.status, 'REGISTERED');
+});
+
 test('recorded family timeline event is read after the timeline POST', async () => {
   const {env} = await fixture();
   const eventTotal = async () => Number((await env.DB.prepare(

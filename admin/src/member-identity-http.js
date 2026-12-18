@@ -2029,6 +2029,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/archive-rights/review/command',
   '/api/app/archive-rights/permissions',
   '/api/app/archive-rights/permissions/command',
+  '/api/app/archive-rights/permissions/recorded',
   '/api/app/archive-rights/permission',
   '/api/app/archive-rights/messages',
   '/api/app/archive-rights/messages/command',
@@ -3047,6 +3048,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/archive-rights/evidence/recorded',
   '/api/app/archive-rights/review/command',
   '/api/app/archive-rights/permissions/command',
+  '/api/app/archive-rights/permissions/recorded',
   '/api/app/archive-rights/messages/command',
   '/api/app/archive-rights/messages/recorded',
   '/api/app/archive-rights/decide/command',
@@ -45008,6 +45010,67 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/permissions/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner permission required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    if ([...url.searchParams.keys()].some((key) => !allowed.has(key))) {
+      if (url.searchParams.has('photo') || url.searchParams.has('file') || url.searchParams.has('object_key')) {
+        throw new HttpError(400, 'Bad request');
+      }
+      throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) throw new HttpError(400, 'Bad request');
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT p.status, p.faith_scope
+       FROM archive_rights_permission_requests p
+       JOIN archive_rights_commands k
+         ON k.action='OPEN_PERMISSION_REQUEST'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.permission_request_id')=p.id
+        AND json_extract(k.result_json, '$.work_id')=p.work_id
+        AND json_extract(k.result_json, '$.requester_subject')=p.requester_subject
+        AND json_extract(k.result_json, '$.intended_use_summary')=p.intended_use_summary
+        AND json_extract(k.result_json, '$.territory_label')=p.territory_label
+        AND json_extract(k.result_json, '$.term_label')=p.term_label
+        AND json_extract(k.result_json, '$.media_label')=p.media_label
+        AND json_extract(k.result_json, '$.audience_label')=p.audience_label
+        AND json_extract(k.result_json, '$.status')=p.status
+        AND json_extract(k.result_json, '$.faith_scope')=p.faith_scope
+        AND json_extract(k.result_json, '$.content_hash')=p.content_hash
+       WHERE p.status='SUBMITTED'
+         AND p.faith_scope='CATHOLIC'`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].status !== 'SUBMITTED' || rows[0].faith_scope !== 'CATHOLIC') {
+      throw new HttpError(404, 'Archive permission request not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      status: 'SUBMITTED',
+      legal_ownership_claimed: false,
+      legal_guarantee: false,
+      eligibility_implied: false,
+      file_uploaded: false,
+      live_storage: false,
+      autonomous: false,
+      emergency_dispatch: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      payment_executed: false,
+      public: false,
+      faith_scope: 'CATHOLIC'
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/archive-rights/permissions/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

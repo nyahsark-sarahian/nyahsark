@@ -181,6 +181,14 @@
       </label>
       <button class="button" type="submit">Open request</button>
     </form>
+    <form id="permission-recorded-read-form" class="panel">
+      <h2>Read a stored permission request</h2>
+      <p>Owner only. Reads the stored permission request. The permission, work, requester, and use labels stay hidden. Payments stay off.</p>
+      <label>Permission request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">
+      </label>
+      <button class="button" type="submit">Read stored permission request</button>
+    </form>
     <form id="permission-command-read-form" class="panel">
       <label>Permission request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

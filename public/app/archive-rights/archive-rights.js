@@ -343,6 +343,27 @@ document.getElementById('review-form')?.addEventListener('submit', async (event)
   }, 'assertion-result', 'Reviewing assertion…', 'The assertion could not be reviewed.', loadArchiveRights, showAssertion, 'assertion_id');
 });
 
+document.getElementById('permission-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/archive-rights/permissions/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('permission-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored permission request read. The permission, work, requester, and use labels stay hidden. Payments stay off.'
+        : (payload?.error || 'The stored permission request could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('permission-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

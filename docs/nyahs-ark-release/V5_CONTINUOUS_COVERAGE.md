@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Archive permission read | Archive permission read | LOCAL_TESTED |
 | Family timeline read | Family timeline read | LOCAL_TESTED |
 | Curial finding read | Curial finding read | LOCAL_TESTED |
 | Household memory read | Household memory read | LOCAL_TESTED |

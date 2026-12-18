@@ -2728,7 +2728,8 @@ export function createOffertoryShell({client, session} = {}) {
           monthEndAdjusted: cancelled.month_end_adjusted,
           idempotent: cancelled.idempotent,
           action: cancelled.action,
-          currencyCode: cancelled.currency_code
+          currencyCode: cancelled.currency_code,
+          faithScope: cancelled.faith_scope
         });
       });
     },

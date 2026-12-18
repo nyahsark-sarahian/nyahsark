@@ -762,6 +762,201 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded vocation path is read after the path POST', async () => {
+  const {env} = await fixture();
+  const pathTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM vocation_paths`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vocp-boot-0001', handle: 'vocp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vocp-login-001', handle: 'vocp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vocp-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const body = {
+    request_id: 'vocp-art-http1',
+    public_slug: 'sandbox-path',
+    title: 'Sandbox vocation path',
+    source_label: 'Sandbox source',
+    dated_label: 'Sandbox date',
+    language_label: 'Sandbox language',
+    accessibility_label: 'Sandbox access',
+    human_reviewed: true
+  };
+  const unreviewed = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vocp-unr-00001', public_slug: 'sandbox-unreviewed', human_reviewed: false}
+  });
+  assert.equal(unreviewed.response.status, 400);
+  assert.equal(await pathTotal(), 0);
+  const recommended = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vocp-rec-00001', public_slug: 'sandbox-recommended', suitability_recommendation: true}
+  });
+  assert.equal(recommended.response.status, 400);
+  assert.equal(await pathTotal(), 0);
+  const confession = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vocp-cnf-00001', public_slug: 'sandbox-confession', title: 'Sandbox confession path'}
+  });
+  assert.equal(confession.response.status, 400);
+  assert.equal(await pathTotal(), 0);
+  const hebrew = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vocp-heb-00001', public_slug: 'sandbox-hebrew', storefront_key: 'HEBREW_JEWISH'}
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await pathTotal(), 0);
+  const yiddish = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vocp-yid-00001', public_slug: 'sandbox-yiddish', storefront_key: 'yiddish'}
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await pathTotal(), 0);
+  const photo = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vocp-photo-001', public_slug: 'sandbox-photo', photo: 'shot.png'}
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await pathTotal(), 0);
+  const autonomous = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, request_id: 'vocp-aut-00001', public_slug: 'sandbox-auto', autonomous: true}
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await pathTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vocp-buyer-001', handle: 'vocp-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vocp-blogin-001', handle: 'vocp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vocp-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'vocp-buyer-002', public_slug: 'buyer-path', title: 'Buyer path stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await pathTotal(), 0);
+  const created = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.human_reviewed, true);
+  assert.equal(created.payload.suitability_recommendation, false);
+  assert.equal(await pathTotal(), 1);
+  const storedPath = await env.DB.prepare(
+    `SELECT status, human_reviewed, suitability_recommendation FROM vocation_paths WHERE id=?`
+  ).bind(created.payload.path_id).first();
+  assert.equal(storedPath?.status, 'APPROVED');
+  assert.equal(Number(storedPath?.human_reviewed), 1);
+  assert.equal(Number(storedPath?.suitability_recommendation), 0);
+  const replay = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await pathTotal(), 1);
+  const changedTitle = await call(env, '/api/app/vocation-resources/paths', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, title: 'Changed vocation path'}
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await pathTotal(), 1);
+  const buyerRead = await call(env, '/api/app/vocation-resources/paths/recorded?request_id=vocp-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/vocation-resources/paths/recorded?request_id=vocp-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/vocation-resources/paths/recorded?request_id=vocp-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/vocation-resources/paths/recorded?request_id=vocp-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'APPROVED');
+  assert.equal(read.payload.human_reviewed, true);
+  assert.equal(read.payload.suitability_recommendation, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('voc-pth-'), false);
+  assert.equal(hidden.includes('sandbox-path'), false);
+  assert.equal(hidden.includes('Sandbox vocation path'), false);
+  assert.equal(hidden.includes('Sandbox source'), false);
+  assert.equal(hidden.includes('Sandbox date'), false);
+  assert.equal(hidden.includes('Sandbox language'), false);
+  assert.equal(hidden.includes('Sandbox access'), false);
+  const command = await call(env, '/api/app/vocation-resources/paths/command?request_id=vocp-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'APPROVED');
+  assert.equal(command.payload.human_reviewed, true);
+  assert.equal(command.payload.suitability_recommendation, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM vocation_commands WHERE request_id=? AND action='PUBLISH_VOCATION_PATH'`
+  ).bind('vocp-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.public_slug, 'sandbox-path');
+  assert.equal(storedResult.title, 'Sandbox vocation path');
+  assert.equal(storedResult.source_label, 'Sandbox source');
+  assert.equal(storedResult.dated_label, 'Sandbox date');
+  assert.equal(storedResult.language_label, 'Sandbox language');
+  assert.equal(storedResult.accessibility_label, 'Sandbox access');
+  assert.equal(storedResult.human_reviewed, true);
+  assert.equal(storedResult.suitability_recommendation, false);
+});
+
 test('recorded assistance referral is read after the referral POST', async () => {
   const {env} = await fixture();
   const referralTotal = async () => Number((await env.DB.prepare(

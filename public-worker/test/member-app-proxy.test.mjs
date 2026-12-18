@@ -1956,6 +1956,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(seminary, /\/api\/app\/seminary-formation\/programs/);
   assert.match(seminary, /seminary-program-recorded-read-form/);
   assert.match(seminary, /program-command-read-form/);
+  assert.match(seminary, /seminary-enrollment-open-read-form/);
   assert.match(seminary, /seminary-enrollment-recorded-read-form/);
   assert.match(seminary, /enrollment-command-read-form/);
   assert.match(seminary, /seminary-module-open-read-form/);
@@ -8670,6 +8671,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(seminaryEnrollments.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/enrollments');
   assert.equal(new URL(observed.url).search, '');
+  const seminaryEnrollmentOpen = await proxyPublicRequest(request('/api/app/seminary-formation/enrollments/open?status=ACTIVE'), env);
+  assert.equal(seminaryEnrollmentOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/seminary-formation/enrollments/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/seminary-formation/enrollments/open?status=ACTIVE&foo=1'), env)).status, 404);
   const seminaryEnrollmentRecord = await proxyPublicRequest(
     request('/api/app/seminary-formation/enrollments/recorded?request_id=sfen-art-http1'),
     env

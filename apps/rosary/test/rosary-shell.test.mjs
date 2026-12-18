@@ -17509,6 +17509,86 @@ test('Rosary translation issues keeps the overlay when the closed flags are fals
   assert.match(done.status, /Translation issues stay on the website Worker/i);
 });
 
+function tribunalEventRow(overrides = {}, omit = []) {
+  const row = {
+    event_id: 'event-aaaaaaaa',
+    event_recorded: false,
+    notice_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function tribunalEventPayload(overrides = {}, omit = [], item = tribunalEventRow()) {
+  const row = {
+    items: item ? [item] : [],
+    event_recorded: false,
+    notice_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function tribunalEventCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectTribunalCaseEvents() { return payload; }
+    }
+  });
+  return shell.openTribunalCaseEvents();
+}
+
+const tribunalEventFlags = [
+  ['event_recorded', 'event'],
+  ['notice_sent', 'notice'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of tribunalEventFlags) {
+  test(`Rosary tribunal events refuses an empty ${label} flag`, async () => {
+    const done = await tribunalEventCase(tribunalEventPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website tribunal events/i);
+  });
+  test(`Rosary tribunal events keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await tribunalEventCase(tribunalEventPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Tribunal events stay on the website Worker/i);
+  });
+  test(`Rosary tribunal events refuses an empty ${label} flag on an event row`, async () => {
+    const done = await tribunalEventCase(tribunalEventPayload({}, [], tribunalEventRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website tribunal events/i);
+  });
+  test(`Rosary tribunal events keeps the overlay when an event row ${label} flag is omitted`, async () => {
+    const done = await tribunalEventCase(tribunalEventPayload({}, [], tribunalEventRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Tribunal events stay on the website Worker/i);
+  });
+}
+
+test('Rosary tribunal events keeps the overlay when the closed flags are false', async () => {
+  const done = await tribunalEventCase(tribunalEventPayload({
+    event_recorded: false,
+    notice_sent: false,
+    live_email: false
+  }, [], tribunalEventRow({
+    event_recorded: false,
+    notice_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Tribunal events stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -9023,6 +9023,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.event_recorded || payload.notice_sent || payload.live_email) {
       throw new Error('Native app refused website tribunal events.');
     }
+    if (payload.event_recorded === '') {
+      throw new Error('Native app refused website tribunal events.');
+    }
+    if (payload.notice_sent === '') {
+      throw new Error('Native app refused website tribunal events.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website tribunal events.');
+    }
+    const tribunalEventItems = Array.isArray(payload.items) ? payload.items : [];
+    if (tribunalEventItems.some((item) => item?.event_recorded || item?.notice_sent || item?.live_email)) {
+      throw new Error('Native app refused website tribunal events.');
+    }
+    if (tribunalEventItems.some((item) => item?.event_recorded === '')) {
+      throw new Error('Native app refused website tribunal events.');
+    }
+    if (tribunalEventItems.some((item) => item?.notice_sent === '')) {
+      throw new Error('Native app refused website tribunal events.');
+    }
+    if (tribunalEventItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website tribunal events.');
+    }
     return {route: 'website-tribunal-events', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-tribunal-grants') {

@@ -2178,6 +2178,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/norms/);
   assert.match(liturgyPages, /liturgy-norm-recorded-read-form/);
   assert.match(liturgyPages, /norm-command-read-form/);
+  assert.match(liturgyPages, /liturgy-passage-open-read-form/);
+  assert.match(liturgyPages, /\/api\/app\/liturgical-rubrics\/passages\/open\?status=ACTIVE/);
   assert.match(liturgyPages, /liturgy-passage-recorded-read-form/);
   assert.match(liturgyPages, /passage-command-read-form/);
   assert.match(liturgyPages, /liturgy-applicability-open-read-form/);
@@ -10037,6 +10039,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/liturgical-rubrics/passages/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=lrbc-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/passages/recorded?request_id=lrbc-art-http1&foo=1'), env)).status, 404);
+  const liturgyPassageOpen = await proxyPublicRequest(request('/api/app/liturgical-rubrics/passages/open?status=ACTIVE'), env);
+  assert.equal(liturgyPassageOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/liturgical-rubrics/passages/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/liturgical-rubrics/passages/open?status=ACTIVE&foo=1'), env)).status, 404);
   const liturgyPassageCommand = await proxyPublicRequest(request('/api/app/liturgical-rubrics/passages/command?request_id=http-lit-rbc-000000001'), env);
   assert.equal(liturgyPassageCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/liturgical-rubrics/passages/command');

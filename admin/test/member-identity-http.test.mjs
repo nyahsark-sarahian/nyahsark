@@ -8581,6 +8581,16 @@ test('recorded liturgy passage is read after the passage POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await passageTotal(), 0);
+  const liturgyPassageEmpty = await call(env, '/api/app/liturgical-rubrics/passages/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(liturgyPassageEmpty.response.status, 200);
+  assert.deepEqual(liturgyPassageEmpty.payload.items, []);
+  assert.equal(liturgyPassageEmpty.payload.identity_verification.enabled, false);
+  const liturgyPassageBad = await call(env, '/api/app/liturgical-rubrics/passages/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(liturgyPassageBad.response.status, 400);
+  const liturgyPassagePhoto = await call(env, '/api/app/liturgical-rubrics/passages/open?photo=1', {token: login.payload.token});
+  assert.equal(liturgyPassagePhoto.response.status, 400);
+  const liturgyPassageStorefront = await call(env, '/api/app/liturgical-rubrics/passages/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(liturgyPassageStorefront.response.status, 404);
   const norm = await call(env, '/api/app/liturgical-rubrics/norms', {
     method: 'POST',
     token: login.payload.token,
@@ -8687,6 +8697,36 @@ test('recorded liturgy passage is read after the passage POST', async () => {
     `SELECT status FROM liturgy_rubric_passages WHERE id=?`
   ).bind(created.payload.passage_id).first();
   assert.equal(storedPassage?.status, 'ACTIVE');
+  const liturgyPassageBuyer = await call(env, '/api/app/liturgical-rubrics/passages/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(liturgyPassageBuyer.response.status, 403);
+  const liturgyPassageWithdrawn = await call(env, '/api/app/liturgical-rubrics/passages/open?status=WITHDRAWN', {token: login.payload.token});
+  assert.equal(liturgyPassageWithdrawn.response.status, 200);
+  assert.deepEqual(liturgyPassageWithdrawn.payload.items, []);
+  const liturgyPassageOpen = await call(env, '/api/app/liturgical-rubrics/passages/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(liturgyPassageOpen.response.status, 200);
+  assert.equal(liturgyPassageOpen.payload.items.length, 1);
+  assert.equal(liturgyPassageOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(liturgyPassageOpen.payload.items[0].silent_jurisdiction, false);
+  assert.equal(liturgyPassageOpen.payload.items[0].validity_guaranteed, false);
+  assert.equal(liturgyPassageOpen.payload.items[0].sacrament_validity, false);
+  assert.equal(liturgyPassageOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(liturgyPassageOpen.payload.items[0].live_email, false);
+  assert.equal(liturgyPassageOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(liturgyPassageOpen.payload.items[0].live_payment, false);
+  assert.equal(liturgyPassageOpen.payload.identity_verification.enabled, false);
+  assert.equal(liturgyPassageOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(liturgyPassageOpen.payload.payment_executed, false);
+  assert.equal(liturgyPassageOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const liturgyPassageText = JSON.stringify(liturgyPassageOpen.payload);
+  assert.equal(liturgyPassageText.includes('Sandbox locator'), false);
+  assert.equal(liturgyPassageText.includes('Sandbox summary'), false);
+  assert.equal(liturgyPassageText.includes('Sandbox limits'), false);
+  assert.equal(liturgyPassageText.includes('lit-rbc-'), false);
+  assert.equal(liturgyPassageText.includes('lit-nrm-'), false);
+  assert.equal(liturgyPassageText.includes('legal advice'), false);
+  const liturgyPassagesStill = await call(env, '/api/app/liturgical-rubrics/passages', {token: login.payload.token});
+  assert.equal(liturgyPassagesStill.response.status, 200);
+  assert.equal(JSON.stringify(liturgyPassagesStill.payload).includes('Sandbox locator'), true);
 });
 
 test('recorded liturgy norm is read after the norm POST', async () => {

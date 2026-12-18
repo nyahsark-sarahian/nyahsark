@@ -1763,6 +1763,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(translation, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(translation), false);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/projects/);
+  assert.match(healthcare, /health-project-open-read-form/);
   assert.match(healthcare, /health-project-recorded-read-form/);
   assert.match(healthcare, /health-project-command-read-form/);
   assert.match(healthcare, /\/api\/app\/healthcare-ethics\/project/);
@@ -7396,6 +7397,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const healthProjects = await proxyPublicRequest(request('/api/app/healthcare-ethics/projects'), env);
   assert.equal(healthProjects.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/projects?request_id=http-hlth-prj-00000001'), env)).status, 404);
+  const healthProjectOpen = await proxyPublicRequest(request('/api/app/healthcare-ethics/projects/open?status=OPEN'), env);
+  assert.equal(healthProjectOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/healthcare-ethics/projects/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/healthcare-ethics/projects/open?status=OPEN&foo=1'), env)).status, 404);
   const healthProjectRecord = await proxyPublicRequest(
     request('/api/app/healthcare-ethics/projects/recorded?request_id=hprj-art-http1'),
     env

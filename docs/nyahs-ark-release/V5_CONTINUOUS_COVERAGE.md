@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Healthcare ethics project open list | Healthcare ethics project open list | LOCAL_TESTED |
 | Healthcare directive open list | Healthcare directive open list | LOCAL_TESTED |
 | Formation topic open list | Formation topic open list | LOCAL_TESTED |
 | OCIA program open list | OCIA program open list | LOCAL_TESTED |

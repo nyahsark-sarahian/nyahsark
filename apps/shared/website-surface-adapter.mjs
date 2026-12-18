@@ -5977,6 +5977,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.directive_published || payload.live_email) {
       throw new Error('Native app refused website healthcare directives.');
     }
+    if (payload.directive_published === '') {
+      throw new Error('Native app refused website healthcare directives.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website healthcare directives.');
+    }
+    const healthcareDirectiveItems = Array.isArray(payload.items) ? payload.items : [];
+    if (healthcareDirectiveItems.some((item) => item?.directive_published || item?.live_email)) {
+      throw new Error('Native app refused website healthcare directives.');
+    }
+    if (healthcareDirectiveItems.some((item) => item?.directive_published === '')) {
+      throw new Error('Native app refused website healthcare directives.');
+    }
+    if (healthcareDirectiveItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website healthcare directives.');
+    }
     return {route: 'website-healthcare-directives', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-safeguarding-referrals') {

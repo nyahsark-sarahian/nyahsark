@@ -9252,6 +9252,69 @@ for (const [key, label] of formationCheckinFlags) {
   });
 }
 
+function healthcareDirectiveRow(overrides = {}, omit = []) {
+  const row = {
+    directive_id: 'directive-aaaaaaaa',
+    directive_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function healthcareDirectivePayload(overrides = {}, omit = [], item = healthcareDirectiveRow()) {
+  const row = {
+    items: item ? [item] : [],
+    directive_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function healthcareDirectiveCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectHealthcareDirectives() { return payload; }
+    }
+  });
+  return shell.openHealthcareDirectives();
+}
+
+const healthcareDirectiveFlags = [
+  ['directive_published', 'directive'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of healthcareDirectiveFlags) {
+  test(`Rosary healthcare directives refuses an empty ${label} flag`, async () => {
+    const done = await healthcareDirectiveCase(healthcareDirectivePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website healthcare directives/i);
+  });
+  test(`Rosary healthcare directives keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await healthcareDirectiveCase(healthcareDirectivePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Healthcare directives stay on the website Worker/i);
+  });
+  test(`Rosary healthcare directives refuses an empty ${label} flag on a directive row`, async () => {
+    const done = await healthcareDirectiveCase(healthcareDirectivePayload({}, [], healthcareDirectiveRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website healthcare directives/i);
+  });
+  test(`Rosary healthcare directives keeps the overlay when a directive row ${label} flag is omitted`, async () => {
+    const done = await healthcareDirectiveCase(healthcareDirectivePayload({}, [], healthcareDirectiveRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Healthcare directives stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

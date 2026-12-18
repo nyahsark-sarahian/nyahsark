@@ -119,6 +119,20 @@
       <button type="submit" class="button light">List pastoral escalations</button>
       <p id="offertory-pastoral-escalation-open-status" class="availability" aria-live="polite"></p>
     </form>
+    <form id="offertory-pastoral-request-event-open-read-form" class="catalog-filters" dir="ltr">
+      <h2>List visible pastoral request events</h2>
+      <p>Owner only. Lists stored submit events for this account. The summary stays hidden. The request stays submitted. Nothing is dispatched.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="SUBMIT">Submit</option>
+          <option value="ACKNOWLEDGE">Acknowledge</option>
+          <option value="CLOSE">Close</option>
+        </select>
+      </label>
+      <button type="submit" class="button light">List pastoral request events</button>
+      <p id="offertory-pastoral-request-event-open-status" class="availability" aria-live="polite"></p>
+    </form>
     <form id="offertory-pastoral-request-open-read-form" class="catalog-filters" dir="ltr">
       <h2>List visible pastoral requests</h2>
       <p>Owner only. Lists stored submitted requests for the account. The summary stays hidden. The request stays submitted. Contact stays in the app. Payments stay off.</p>

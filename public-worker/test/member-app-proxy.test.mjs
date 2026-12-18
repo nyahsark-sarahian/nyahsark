@@ -1202,6 +1202,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(offertoryGive, /\/api\/app\/offertory\/pastoral-resources\/open/);
   assert.match(offertoryGive, /id="offertory-pastoral-escalation-open-read-form"/);
   assert.match(offertoryGive, /\/api\/app\/offertory\/pastoral-escalations\/open/);
+  assert.match(offertoryGive, /id="offertory-pastoral-request-event-open-read-form"/);
+  assert.match(offertoryGive, /\/api\/app\/offertory\/pastoral-request-events\/open/);
   assert.match(offertoryGive, /id="offertory-pastoral-request-open-read-form"/);
   assert.match(offertoryGive, /\/api\/app\/offertory\/pastoral-requests\/open/);
   assert.match(offertoryGive, /id="pastoral-request-command-read-form"/);
@@ -3978,6 +3980,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/offertory/pastoral-escalations/open');
   assert.equal(new URL(observed.url).search, '?status=STANDARD');
   assert.equal((await proxyPublicRequest(request('/api/app/offertory/pastoral-escalations/open?status=READY'), env)).status, 404);
+  const pastoralRequestEventOpen = await proxyPublicRequest(
+    request('/api/app/offertory/pastoral-request-events/open?status=SUBMIT'),
+    env
+  );
+  assert.equal(pastoralRequestEventOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/offertory/pastoral-request-events/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMIT');
+  assert.equal((await proxyPublicRequest(request('/api/app/offertory/pastoral-request-events/open?status=READY'), env)).status, 404);
   const offertoryPastoralOpen = await proxyPublicRequest(
     request('/api/app/offertory/pastoral-requests/open?status=SUBMITTED'),
     env

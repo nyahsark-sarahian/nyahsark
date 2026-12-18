@@ -62806,6 +62806,63 @@ test('owner offertory pastoral request open list stays on the account and strips
   assert.equal((await call(env, '/api/app/offertory/pastoral-requests/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });
 
+test('owner pastoral request event open list stays on the account and strips the note', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'rqe-buyer', role: 'BUYER', prefix: 'rqe-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const storedTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM offertory_pastoral_resource_events WHERE entity_type='REQUEST'`
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/pastoral-request-events/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-request-events/open', {token: buyer.token})).response.status, 403);
+  const created = await submitPastoralRequest(env.DB, {
+    requestId: 'pastoral-req-evt-open1',
+    requestKind: 'PASTORAL',
+    summary: 'Chapel request event'
+  }, actor);
+  assert.equal(created.status, 'SUBMITTED');
+  assert.equal(created.emergency_dispatch, false);
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/offertory/pastoral-request-events/open?status=SUBMIT', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'SUBMIT');
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  assert.equal(JSON.stringify(listed.payload).includes('Chapel request event'), false);
+  const event = await env.DB.prepare(
+    `SELECT action FROM offertory_pastoral_resource_events WHERE entity_id=? AND entity_type='REQUEST'`
+  ).bind(created.pastoral_request_id).first();
+  assert.equal(event.action, 'SUBMIT');
+  const requestRow = await env.DB.prepare(
+    'SELECT status,emergency_dispatch,preferred_contact FROM offertory_pastoral_requests WHERE id=?'
+  ).bind(created.pastoral_request_id).first();
+  assert.equal(requestRow.status, 'SUBMITTED');
+  assert.equal(Number(requestRow.emergency_dispatch), 0);
+  assert.equal(requestRow.preferred_contact, 'IN_APP');
+  await submitPastoralRequest(env.DB, {
+    requestId: 'pastoral-req-evt-open2',
+    requestKind: 'PASTORAL',
+    summary: 'Other request event',
+    accountSubject: 'other-past-1'
+  }, actor);
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/offertory/pastoral-request-events/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(JSON.stringify(owned.payload).includes('Other request event'), false);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-request-events/open?status=ACKNOWLEDGE', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-request-events/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-request-events/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-request-events/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-request-events/open?status=SUBMIT&status=CLOSE', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-request-events/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+});
+
 test('owner pastoral resource open list strips the draft and stays unpublished', async () => {
   const {env} = await fixture();
   const ownerToken = await readyOwner(env);

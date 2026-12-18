@@ -511,3 +511,24 @@ export async function listOwnerPastoralResourceEvents(database, actor) {
     }))
   };
 }
+
+export async function listOwnerPastoralRequestEvents(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Pastoral request events are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT e.id,e.action
+     FROM offertory_pastoral_resource_events e
+     JOIN offertory_pastoral_requests r ON r.id=e.entity_id
+     WHERE e.entity_type='REQUEST' AND r.requester_key=? AND r.requester_kind='ACCOUNT'
+     ORDER BY e.created_at DESC,e.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      event_id: row.id,
+      status: row.action
+    }))
+  };
+}

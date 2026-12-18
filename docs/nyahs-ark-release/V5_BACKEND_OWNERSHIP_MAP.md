@@ -521,6 +521,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Facilities meter command read | Facilities meter command read | FamilyTies HTTP 1/1 |
 | Facilities reading command read | Facilities reading command read | FamilyTies HTTP 1/1 |
 | Manuscript work command read | Manuscript work command read | FamilyTies HTTP 1/1 |
+| Homily packet read | Homily packet read | Member HTTP 1/1 |
 | Homily context read | Homily context read | Member HTTP 1/1 |
 | Homily patristic passage read | Homily patristic passage read | Member HTTP 1/1 |
 | Homily work read | Homily work read | Member HTTP 1/1 |

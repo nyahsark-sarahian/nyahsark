@@ -466,6 +466,27 @@ document.getElementById('context-form')?.addEventListener('submit', async (event
   }, 'context-result', 'Reviewing context…', 'The context could not be reviewed.', showContext, 'context_entry_id');
 });
 
+document.getElementById('homily-packet-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/homily-research/packets/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('packet-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored packet read. The title stays hidden. This packet is not doctrine.'
+        : (payload?.error || 'The stored packet could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('packet-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -2478,6 +2478,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/materials\/open\?status=APPROVED/);
   assert.match(synodPages, /progress-open-read-form/);
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/progress\/open\?status=RECORDED/);
+  assert.match(synodPages, /synthesis-theme-open-read-form/);
+  assert.match(synodPages, /\/api\/app\/synodal-consultation\/themes\/open/);
   assert.match(synodPages, /synthesis-open-read-form/);
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/synthesis\/open\?status=DRAFT/);
   assert.match(synodPages, /\/api\/app\/synodal-consultation\/synthesis/);
@@ -11159,6 +11161,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   );
   assert.equal(synodProgressRow.status, 200);
   assert.equal(new URL(observed.url).search, '?progress_id=syn-prg-progress-000001');
+  const synodThemeOpen = await proxyPublicRequest(
+    request('/api/app/synodal-consultation/themes/open?status=RECORDED'),
+    env
+  );
+  assert.equal(synodThemeOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/themes/open');
+  assert.equal(new URL(observed.url).search, '?status=RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/synodal-consultation/themes/open?status=DRAFT'), env)).status, 404);
   const synodSynthesisOpen = await proxyPublicRequest(request('/api/app/synodal-consultation/synthesis/open?status=DRAFT'), env);
   assert.equal(synodSynthesisOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/synodal-consultation/synthesis/open');

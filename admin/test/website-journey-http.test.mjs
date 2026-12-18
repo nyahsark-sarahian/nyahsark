@@ -36,6 +36,7 @@ import {recordHealthSnapshot} from '../src/storefront-privacy-health-service.js'
 import {recordRollbackSmoke} from '../src/storefront-privacy-health-service.js';
 import {createVaultProject} from '../src/vault-project-service.js';
 import {createVaultDocument} from '../src/vault-document-service.js';
+import {createSynodSynthesis, openSynodConsultation} from '../src/synodal-consultation-service.js';
 import {addVaultMembership} from '../src/vault-project-service.js';
 import {
   reserveMtoCapacity,
@@ -62381,6 +62382,76 @@ test('owner vault version open list stays on the account and strips the storage 
   assert.equal((await call(env, '/api/app/vault/versions/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/vault/versions/open?status=DRAFT&status=SUBMITTED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/vault/versions/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('owner synod theme open list strips the label and leaves the draft', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'th-buyer', role: 'BUYER', prefix: 'th-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM synod_synthesis_themes'
+  ).first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/synodal-consultation/themes/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/synodal-consultation/themes/open', {token: buyer.token})).response.status, 403);
+  const consultation = await openSynodConsultation(env.DB, {
+    requestId: 'syn-con-theme-open1',
+    publicSlug: 'chapel-synod-theme',
+    title: 'Chapel consultation',
+    purposeSummary: 'Hear the parish',
+    participationMode: 'PUBLIC'
+  }, actor);
+  assert.equal(consultation.status, 'OPEN');
+  assert.equal(await storedTotal(), 0);
+  const created = await createSynodSynthesis(env.DB, {
+    requestId: 'syn-syn-theme-open1',
+    consultationId: consultation.consultation_id,
+    methodSummary: 'Theme coding with minority retention',
+    coverageSummary: 'All submitted responses in scope',
+    minorityThemesSummary: 'Accessibility concerns retained',
+    themeLabel: 'Accessibility'
+  }, actor);
+  assert.equal(created.status, 'DRAFT');
+  assert.equal(created.human_approved, false);
+  assert.equal(created.ai_final_conclusion, false);
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/synodal-consultation/themes/open?status=RECORDED', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'RECORDED');
+  assert.equal(listed.payload.items[0].human_approved, false);
+  assert.equal(listed.payload.items[0].ai_final_conclusion, false);
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('Accessibility'), false);
+  assert.equal(serialized.includes('Theme coding'), false);
+  assert.equal(serialized.includes(created.theme_id), false);
+  const stored = await env.DB.prepare(
+    'SELECT theme_label,status FROM synod_synthesis_themes WHERE id=?'
+  ).bind(created.theme_id).first();
+  assert.equal(stored.theme_label, 'Accessibility');
+  assert.equal(stored.status, 'RECORDED');
+  const run = await env.DB.prepare(
+    'SELECT status,human_approved,ai_final_conclusion FROM synod_synthesis_runs WHERE id=?'
+  ).bind(created.synthesis_run_id).first();
+  assert.equal(run.status, 'DRAFT');
+  assert.equal(Number(run.human_approved), 0);
+  assert.equal(Number(run.ai_final_conclusion), 0);
+  const consultationRow = await env.DB.prepare(
+    'SELECT status FROM synod_consultations WHERE id=?'
+  ).bind(consultation.consultation_id).first();
+  assert.equal(consultationRow.status, 'OPEN');
+  assert.equal(await storedTotal(), 1);
+  assert.equal((await call(env, '/api/app/synodal-consultation/themes/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/themes/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/synodal-consultation/themes/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/themes/open?status=RECORDED&status=RECORDED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/synodal-consultation/themes/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });
 
 test('owner offertory pastoral request open list stays on the account and strips the summary', async () => {

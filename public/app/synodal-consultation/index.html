@@ -271,6 +271,18 @@
       </label>
       <button class="button" type="submit">Create draft</button>
     </form>
+    <form id="synthesis-theme-open-read-form" class="panel">
+      <h2>List visible synthesis themes</h2>
+      <p>Owner only. Lists stored recorded themes. The label and summaries stay hidden. The theme stays recorded. The synthesis stays a draft. Nothing is approved.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="RECORDED">Recorded</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List synthesis themes</button>
+      <p id="synthesis-theme-open-status" role="status"></p>
+    </form>
     <form id="synthesis-open-read-form" class="panel">
       <h2>Read visible synthesis runs</h2>
       <p>Owner only. Lists draft synthesis runs. The theme stays hidden. A draft is not an approval.</p>

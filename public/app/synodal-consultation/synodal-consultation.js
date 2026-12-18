@@ -525,6 +525,27 @@ document.getElementById('progress-form')?.addEventListener('submit', async (even
   }, 'material-result', 'Recording progress…', 'Progress could not be recorded.', showMaterial, 'material_id');
 });
 
+document.getElementById('synthesis-theme-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const note = document.getElementById('synthesis-theme-open-status');
+  button.disabled = true;
+  try {
+    const themeStatus = form.elements.status.value;
+    const query = themeStatus ? `?status=${encodeURIComponent(themeStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/synodal-consultation/themes/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (note) {
+      note.textContent = response.ok
+        ? 'Stored synthesis themes listed. The label stays hidden.'
+        : (payload?.error || 'Stored synthesis themes could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('synthesis-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

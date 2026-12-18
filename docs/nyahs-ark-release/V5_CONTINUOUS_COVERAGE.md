@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Synod theme open list | Synod theme open list | LOCAL_TESTED |
 | Vault version open list | Vault version open list | LOCAL_TESTED |
 | Parish assignment open list | Parish assignment open list | LOCAL_TESTED |
 | Translation segment open list | Translation segment open list | LOCAL_TESTED |

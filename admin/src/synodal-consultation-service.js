@@ -414,6 +414,28 @@ export async function recordSynodMaterialProgress(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerSynodSynthesisThemes(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Synodal synthesis themes are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,theme_label,theme_summary,source_link_summary,status
+     FROM synod_synthesis_themes
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      theme_id: row.id,
+      theme_label: row.theme_label,
+      theme_summary: row.theme_summary,
+      source_link_summary: row.source_link_summary,
+      status: row.status
+    }))
+  };
+}
+
 export async function createSynodSynthesis(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Synodal synthesis is temporarily unavailable');

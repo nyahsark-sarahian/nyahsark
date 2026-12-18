@@ -809,6 +809,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/archive/record': ['GET'],
       '/api/app/family/media': ['GET', 'POST'],
       '/api/app/family/media/recorded': ['GET'],
+      '/api/app/family/media/open': ['GET'],
       '/api/app/family/media/item': ['GET'],
       '/api/app/family/occasions': ['GET', 'POST'],
       '/api/app/family/occasions/recorded': ['GET'],
@@ -6393,6 +6394,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/media/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const mediaKind = params.get('media_kind');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('media_kind').length > 1) return null;
+    if (mediaKind && !['PHOTO', 'VIDEO', 'YOUTUBE_UNLISTED', 'YOUTUBE_PRIVATE'].includes(mediaKind)) return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'media_kind')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (mediaKind) query.set('media_kind', mediaKind);
+    return `?${query}`;
   }
   if (url.pathname === '/api/app/family/media/recorded') {
     if (method !== 'GET') return null;

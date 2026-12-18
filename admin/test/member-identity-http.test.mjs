@@ -41101,6 +41101,18 @@ test('recorded family media is read after the media POST', async () => {
   });
   assert.equal(space.response.status, 201);
   const familyId = space.payload.family_id;
+  const emptyOpen = await call(env, `/api/app/family/media/open?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(emptyOpen.response.status, 200);
+  assert.deepEqual(emptyOpen.payload.items, []);
+  assert.equal(emptyOpen.payload.file_bytes_stored, false);
+  const shortFamily = await call(env, '/api/app/family/media/open?family_id=short', {token: login.payload.token});
+  assert.equal(shortFamily.response.status, 404);
+  const badKind = await call(env, `/api/app/family/media/open?family_id=${familyId}&media_kind=PAYMENT`, {token: login.payload.token});
+  assert.equal(badKind.response.status, 400);
+  const openPhoto = await call(env, `/api/app/family/media/open?family_id=${familyId}&photo=1`, {token: login.payload.token});
+  assert.equal(openPhoto.response.status, 400);
+  const openStorefront = await call(env, `/api/app/family/media/open?family_id=${familyId}&storefront=hebrew`, {token: login.payload.token});
+  assert.equal(openStorefront.response.status, 404);
   const body = {
     request_id: 'med-fam-http01',
     family_id: familyId,
@@ -41258,6 +41270,32 @@ test('recorded family media is read after the media POST', async () => {
   assert.equal(commandStill.payload.file_uploaded, false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.note), false);
+  const buyerOpen = await call(env, `/api/app/family/media/open?family_id=${familyId}&media_kind=PHOTO`, {token: buyerLogin.payload.token});
+  assert.equal(buyerOpen.response.status, 403);
+  const missingOpen = await call(env, '/api/app/family/media/open?family_id=med-fam-miss01', {token: login.payload.token});
+  assert.equal(missingOpen.response.status, 200);
+  assert.deepEqual(missingOpen.payload.items, []);
+  const videoOpen = await call(env, `/api/app/family/media/open?family_id=${familyId}&media_kind=VIDEO`, {token: login.payload.token});
+  assert.equal(videoOpen.response.status, 200);
+  assert.deepEqual(videoOpen.payload.items, []);
+  const openList = await call(env, `/api/app/family/media/open?family_id=${familyId}&media_kind=PHOTO`, {token: login.payload.token});
+  assert.equal(openList.response.status, 200);
+  assert.equal(openList.payload.items.length, 1);
+  assert.equal(openList.payload.items[0].media_kind, 'PHOTO');
+  assert.equal(openList.payload.items[0].listing_status, 'NONE');
+  assert.equal(openList.payload.items[0].status, 'ACTIVE');
+  assert.equal(openList.payload.items[0].file_bytes_stored, false);
+  assert.equal(openList.payload.items[0].live_storage, false);
+  assert.equal(openList.payload.payment_executed, false);
+  assert.equal(openList.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const openText = JSON.stringify(openList.payload);
+  assert.equal(openText.includes(stored.title), false);
+  assert.equal(openText.includes(stored.note), false);
+  assert.equal(openText.includes(stored.uploaded_by_subject), false);
+  assert.equal(openText.includes('fam-media-'), false);
+  const mediaStill = await call(env, `/api/app/family/media?family_id=${familyId}`, {token: login.payload.token});
+  assert.equal(mediaStill.response.status, 200);
+  assert.equal(JSON.stringify(mediaStill.payload).includes(stored.title), true);
 });
 
 test('recorded family archive record is read after the archive POST', async () => {

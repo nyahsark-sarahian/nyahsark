@@ -869,6 +869,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-ballot-vote-command-read-form/);
   assert.match(family, /family-archive-recorded-read-form/);
   assert.match(family, /family-archive-command-read-form/);
+  assert.match(family, /family-media-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/media\/open\?family_id=/);
   assert.match(family, /family-media-recorded-read-form/);
   assert.match(family, /family-media-command-read-form/);
   assert.match(family, /family-occasion-recorded-read-form/);
@@ -10985,6 +10987,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/media/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=med-fam-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/family/media/recorded?request_id=med-fam-http01&foo=1'), env)).status, 404);
+  const familyMediaOpen = await proxyPublicRequest(
+    request('/api/app/family/media/open?family_id=med-fam-http01&media_kind=PHOTO'),
+    env
+  );
+  assert.equal(familyMediaOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/media/open');
+  assert.equal(new URL(observed.url).search, '?family_id=med-fam-http01&media_kind=PHOTO');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/media/open?family_id=med-fam-http01&media_kind=PHOTO&foo=1'), env)).status, 404);
   const mediaCommand = await proxyPublicRequest(
     request('/api/app/family/media?request_id=http-family-media-photo'),
     env

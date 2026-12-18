@@ -6046,6 +6046,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.inquiry_sent || payload.live_email) {
       throw new Error('Native app refused website vocation paths.');
     }
+    if (payload.inquiry_sent === '') {
+      throw new Error('Native app refused website vocation paths.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website vocation paths.');
+    }
+    const vocationPathItems = Array.isArray(payload.items) ? payload.items : [];
+    if (vocationPathItems.some((item) => item?.inquiry_sent || item?.live_email)) {
+      throw new Error('Native app refused website vocation paths.');
+    }
+    if (vocationPathItems.some((item) => item?.inquiry_sent === '')) {
+      throw new Error('Native app refused website vocation paths.');
+    }
+    if (vocationPathItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website vocation paths.');
+    }
     return {route: 'website-vocation-paths', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-adoration-offers') {

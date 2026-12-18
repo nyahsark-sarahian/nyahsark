@@ -9453,6 +9453,69 @@ test('Rosary seminary assignments keeps the overlay when the closed flags are fa
   assert.match(done.status, /Seminary assignments stay on the website Worker/i);
 });
 
+function vocationPathRow(overrides = {}, omit = []) {
+  const row = {
+    path_id: 'path-aaaaaaaa',
+    inquiry_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function vocationPathPayload(overrides = {}, omit = [], item = vocationPathRow()) {
+  const row = {
+    items: item ? [item] : [],
+    inquiry_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function vocationPathCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVocationPaths() { return payload; }
+    }
+  });
+  return shell.openVocationPaths();
+}
+
+const vocationPathFlags = [
+  ['inquiry_sent', 'inquiry'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of vocationPathFlags) {
+  test(`Rosary vocation paths refuses an empty ${label} flag`, async () => {
+    const done = await vocationPathCase(vocationPathPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vocation paths/i);
+  });
+  test(`Rosary vocation paths keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await vocationPathCase(vocationPathPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vocation paths stay on the website Worker/i);
+  });
+  test(`Rosary vocation paths refuses an empty ${label} flag on a path row`, async () => {
+    const done = await vocationPathCase(vocationPathPayload({}, [], vocationPathRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vocation paths/i);
+  });
+  test(`Rosary vocation paths keeps the overlay when a path row ${label} flag is omitted`, async () => {
+    const done = await vocationPathCase(vocationPathPayload({}, [], vocationPathRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vocation paths stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

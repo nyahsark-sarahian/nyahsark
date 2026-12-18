@@ -10195,6 +10195,81 @@ test('Rosary facilities readings keeps the overlay when the closed flags are fal
   assert.match(done.status, /Facilities readings stay on the website Worker/i);
 });
 
+function familyCommentRow(overrides = {}, omit = []) {
+  const row = {
+    comment_id: 'comment-aaaaaaaa',
+    comment_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyCommentPayload(overrides = {}, omit = [], item = familyCommentRow()) {
+  const row = {
+    items: item ? [item] : [],
+    comment_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyCommentCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyComments() { return payload; }
+    }
+  });
+  return shell.openFamilyComments();
+}
+
+const familyCommentFlags = [
+  ['comment_published', 'comment'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyCommentFlags) {
+  test(`Rosary family comments refuses an empty ${label} flag`, async () => {
+    const done = await familyCommentCase(familyCommentPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family comments/i);
+  });
+  test(`Rosary family comments keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyCommentCase(familyCommentPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family comments stay on the website Worker/i);
+  });
+  test(`Rosary family comments refuses an empty ${label} flag on a comment row`, async () => {
+    const done = await familyCommentCase(familyCommentPayload({}, [], familyCommentRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family comments/i);
+  });
+  test(`Rosary family comments keeps the overlay when a comment row ${label} flag is omitted`, async () => {
+    const done = await familyCommentCase(familyCommentPayload({}, [], familyCommentRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family comments stay on the website Worker/i);
+  });
+}
+
+test('Rosary family comments keeps the overlay when the closed flags are false', async () => {
+  const done = await familyCommentCase(familyCommentPayload({
+    comment_published: false,
+    live_email: false
+  }, [], familyCommentRow({
+    comment_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Family comments stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

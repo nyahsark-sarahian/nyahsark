@@ -6336,6 +6336,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.comment_published || payload.live_email) {
       throw new Error('Native app refused website family comments.');
     }
+    if (payload.comment_published === '') {
+      throw new Error('Native app refused website family comments.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family comments.');
+    }
+    const familyCommentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (familyCommentItems.some((item) => item?.comment_published || item?.live_email)) {
+      throw new Error('Native app refused website family comments.');
+    }
+    if (familyCommentItems.some((item) => item?.comment_published === '')) {
+      throw new Error('Native app refused website family comments.');
+    }
+    if (familyCommentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family comments.');
+    }
     return {route: 'website-family-comments', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-financial-reports') {

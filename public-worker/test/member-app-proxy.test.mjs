@@ -1643,6 +1643,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(volunteer, /application-command-read-form/);
   assert.match(volunteer, /volunteer-training-recorded-read-form/);
   assert.match(volunteer, /training-command-read-form/);
+  assert.match(volunteer, /volunteer-completion-open-read-form/);
   assert.match(volunteer, /completion-command-read-form/);
   assert.match(volunteer, /volunteer-notice-open-read-form/);
   assert.match(volunteer, /volunteer-notice-recorded-read-form/);
@@ -6686,6 +6687,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const volunteerCompletions = await proxyPublicRequest(request('/api/app/volunteer/completions'), env);
   assert.equal(volunteerCompletions.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/volunteer/completions?request_id=http-vol-cmp-0000001'), env)).status, 404);
+  const volunteerCompletionOpen = await proxyPublicRequest(request('/api/app/volunteer/completions/open?status=COMPLETE'), env);
+  assert.equal(volunteerCompletionOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/volunteer/completions/open');
+  assert.equal(new URL(observed.url).search, '?status=COMPLETE');
+  assert.equal((await proxyPublicRequest(request('/api/app/volunteer/completions/open?status=COMPLETE&foo=1'), env)).status, 404);
   const volunteerCompletionCommand = await proxyPublicRequest(
     request('/api/app/volunteer/completions/command?request_id=http-vol-cmp-0000001'),
     env

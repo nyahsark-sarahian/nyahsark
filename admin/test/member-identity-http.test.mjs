@@ -35263,6 +35263,123 @@ test('recorded volunteer renewal notice is read after the notice POST', async ()
   assert.equal(noticeOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
+test('visible volunteer completions are listed after the completion POST', async () => {
+  const {env} = await fixture();
+  const completionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM volunteer_training_completions`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vcmp-boot-0001', handle: 'vcmp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vcmp-login-001', handle: 'vcmp-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vcmp-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const published = await call(env, '/api/app/volunteer/training', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vcmp-trn-00001',
+      public_slug: 'sandbox-complete',
+      title: 'Sandbox complete',
+      required: false,
+      renew_every_days: 365
+    }
+  });
+  assert.equal(published.response.status, 201);
+  const moduleId = published.payload.training_module_id;
+  const body = {request_id: 'vcmp-art-http1', training_module_id: moduleId};
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vcmp-buyer-001', handle: 'vcmp-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vcmp-blogin-01', handle: 'vcmp-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vcmp-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/volunteer/completions/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/volunteer/completions/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/completions/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/completions/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/volunteer/completions/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/completions/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/completions/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/volunteer/completions/open?status=COMPLETE&status=EXPIRED', {token: login.payload.token})).response.status, 404);
+  const emptyCompletionOpen = await call(env, '/api/app/volunteer/completions/open', {token: login.payload.token});
+  assert.equal(emptyCompletionOpen.response.status, 200);
+  assert.equal(emptyCompletionOpen.payload.items.length, 0);
+  assert.equal(emptyCompletionOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCompletionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCompletionOpen.payload.faith_inferred, false);
+  assert.equal(emptyCompletionOpen.payload.live_email_sent, false);
+  assert.equal(emptyCompletionOpen.payload.payment_executed, false);
+  assert.equal(emptyCompletionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(await completionTotal(), 0);
+  const buyerPost = await call(env, '/api/app/volunteer/completions', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'vcmp-buyer-002'}
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(await completionTotal(), 1);
+  const created = await call(env, '/api/app/volunteer/completions', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'COMPLETE');
+  assert.equal(await completionTotal(), 2);
+  const completionOpen = await call(env, '/api/app/volunteer/completions/open?status=COMPLETE', {token: login.payload.token});
+  assert.equal(completionOpen.response.status, 200);
+  assert.equal(completionOpen.payload.items.length, 1);
+  assert.equal(completionOpen.payload.items.every((item) => item.status === 'COMPLETE' && item.safeguarding_guaranteed === false && item.employment_decision === false && item.background_check_adjudicated === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const completionOpenText = JSON.stringify(completionOpen.payload);
+  assert.equal(completionOpenText.includes('vol-cmp-'), false);
+  assert.equal(completionOpenText.includes('vol-trn-'), false);
+  assert.equal(completionOpenText.includes('sandbox-complete'), false);
+  assert.equal(completionOpenText.includes('completed_at'), false);
+  assert.equal(completionOpenText.includes('expires_at'), false);
+  assert.equal((await call(env, '/api/app/volunteer/completions/open?status=EXPIRED', {token: login.payload.token})).payload.items.length, 0);
+  const existingCompletions = await call(env, '/api/app/volunteer/completions', {token: login.payload.token});
+  const existingCompletionText = JSON.stringify(existingCompletions.payload);
+  assert.equal(existingCompletionText.includes('COMPLETE'), true);
+  assert.equal(existingCompletionText.includes('vol-cmp-'), true);
+  assert.equal(completionOpen.payload.identity_verification.enabled, false);
+  assert.equal(completionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(completionOpen.payload.faith_inferred, false);
+  assert.equal(completionOpen.payload.live_email_sent, false);
+  assert.equal(completionOpen.payload.payment_executed, false);
+  assert.equal(completionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+});
+
 test('recorded volunteer application is read after the application POST', async () => {
   const {env} = await fixture();
   const applicationTotal = async () => Number((await env.DB.prepare(

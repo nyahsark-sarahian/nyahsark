@@ -5261,6 +5261,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.inquiry_sent || payload.live_email) {
       throw new Error('Native app refused website OCIA programs.');
     }
+    if (payload.inquiry_sent === '') {
+      throw new Error('Native app refused website OCIA programs.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website OCIA programs.');
+    }
+    const ociaProgramItems = Array.isArray(payload.items) ? payload.items : [];
+    if (ociaProgramItems.some((item) => item?.inquiry_sent || item?.live_email)) {
+      throw new Error('Native app refused website OCIA programs.');
+    }
+    if (ociaProgramItems.some((item) => item?.inquiry_sent === '')) {
+      throw new Error('Native app refused website OCIA programs.');
+    }
+    if (ociaProgramItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website OCIA programs.');
+    }
     return {route: 'website-ocia-programs', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-language') {

@@ -6336,6 +6336,69 @@ for (const [key, label] of adorationScheduleFlags) {
   });
 }
 
+function facilitiesOrderRow(overrides = {}, omit = []) {
+  const row = {
+    order_id: 'facilities-aaaaaaaa',
+    work_dispatched: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function facilitiesOrderPayload(overrides = {}, omit = [], item = facilitiesOrderRow()) {
+  const row = {
+    items: item ? [item] : [],
+    work_dispatched: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function facilitiesOrderCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFacilitiesOrders() { return payload; }
+    }
+  });
+  return shell.openFacilitiesOrders();
+}
+
+const facilitiesOrderFlags = [
+  ['work_dispatched', 'dispatch'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of facilitiesOrderFlags) {
+  test(`Rosary facilities work refuses an empty ${label} flag`, async () => {
+    const done = await facilitiesOrderCase(facilitiesOrderPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website facilities work/i);
+  });
+  test(`Rosary facilities work keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await facilitiesOrderCase(facilitiesOrderPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Facilities work stays on the website Worker/i);
+  });
+  test(`Rosary facilities work refuses an empty ${label} flag on an order row`, async () => {
+    const done = await facilitiesOrderCase(facilitiesOrderPayload({}, [], facilitiesOrderRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website facilities work/i);
+  });
+  test(`Rosary facilities work keeps the overlay when an order row ${label} flag is omitted`, async () => {
+    const done = await facilitiesOrderCase(facilitiesOrderPayload({}, [], facilitiesOrderRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Facilities work stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

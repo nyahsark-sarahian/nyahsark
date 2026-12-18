@@ -4869,6 +4869,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.work_dispatched || payload.live_email) {
       throw new Error('Native app refused website facilities work.');
     }
+    if (payload.work_dispatched === '') {
+      throw new Error('Native app refused website facilities work.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website facilities work.');
+    }
+    const facilitiesItems = Array.isArray(payload.items) ? payload.items : [];
+    if (facilitiesItems.some((item) => item?.work_dispatched || item?.live_email)) {
+      throw new Error('Native app refused website facilities work.');
+    }
+    if (facilitiesItems.some((item) => item?.work_dispatched === '')) {
+      throw new Error('Native app refused website facilities work.');
+    }
+    if (facilitiesItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website facilities work.');
+    }
     return {route: 'website-facilities', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-synod') {

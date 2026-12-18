@@ -1289,6 +1289,20 @@
       </label>
       <button class="button" type="submit">Queue confirmation</button>
     </form>
+    <form id="confirmation-open-read-form" class="panel">
+      <h2>List visible order confirmations</h2>
+      <p>Owner only. Lists stored confirmation rows. The order and the outbox note stay hidden. No email is sent and nothing is charged.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="QUEUED">Queued</option>
+          <option value="RETRY_QUEUED">Retry queued</option>
+          <option value="FAILED_DEAD_LETTER">Failed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List confirmations</button>
+      <p id="confirmation-open-status" role="status"></p>
+    </form>
     <form id="confirmation-read-form" class="panel">
       <h2>Read a queued confirmation</h2>
       <p>Owner only. Reads a sandbox confirmation that was already queued. The order stays hidden. No email is sent and no price is shown.</p>

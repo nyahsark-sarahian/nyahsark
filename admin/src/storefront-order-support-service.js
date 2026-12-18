@@ -122,6 +122,30 @@ export async function queueOrderConfirmation(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOrderConfirmations(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Order confirmations are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,order_ref,delivery_channel,status,payload_summary
+     FROM commerce_order_confirmations
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    live_email_sent: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      confirmation_id: row.id,
+      order_ref: row.order_ref,
+      delivery_channel: row.delivery_channel,
+      status: row.status,
+      payload_summary: row.payload_summary,
+      live_email_sent: false
+    }))
+  };
+}
+
 export async function openSupportCase(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Support cases are temporarily unavailable');
   requireOwner(actor);

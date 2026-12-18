@@ -3182,6 +3182,27 @@ document.getElementById('staff-fulfillment-form')?.addEventListener('submit', as
   }
 });
 
+document.getElementById('confirmation-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const confirmationStatus = document.getElementById('confirmation-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/orders/confirmations/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (confirmationStatus) {
+      confirmationStatus.textContent = response.ok
+        ? 'Stored confirmations listed. The order stays hidden. No email was sent.'
+        : (payload?.error || 'Stored confirmations could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('confirmation-queue-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

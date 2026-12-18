@@ -1061,6 +1061,7 @@ import {
   addPublicSupportCaseMessage,
   resolveCatholicSupportCase
 } from './storefront-order-support-service.js';
+import {listOrderConfirmations} from './storefront-order-support-service.js';
 import {
   listCatholicTechnologyOfferings,
   publishCatholicTechnologyOffering
@@ -1342,6 +1343,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/staff/export/recorded',
   '/api/app/orders/confirmation',
   '/api/app/orders/confirmations',
+  '/api/app/orders/confirmations/open',
   '/api/app/orders/confirmations/retry',
   '/api/app/orders/shipment',
   '/api/app/orders/shipments/open',
@@ -3015,6 +3017,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/shipment-records',
   '/api/app/orders/snapshots',
   '/api/app/orders/confirmations',
+  '/api/app/orders/confirmations/open',
   '/api/app/orders/confirmations/retry',
   '/api/app/catalog/list-shell/command',
   '/api/app/catalog/list-shell/withdraw',
@@ -11285,6 +11288,54 @@ async function dispatchMember(request, env, url) {
       payload_summary: confirmation.payload_summary || null,
       live_email_sent: false,
       payment_executed: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/confirmations/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['QUEUED', 'RETRY_QUEUED', 'FAILED_DEAD_LETTER']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listOrderConfirmations(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/confirmations') {

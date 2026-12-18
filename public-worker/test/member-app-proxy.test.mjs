@@ -699,6 +699,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(orders, /\/api\/app\/orders\/shipments\/command\?request_id=/);
   assert.match(orders, /\/api\/app\/orders\/shipments\?order_ref=/);
   assert.match(orders, /confirmation-queue-form/);
+  assert.match(orders, /confirmation-open-read-form/);
+  assert.match(orders, /\/api\/app\/orders\/confirmations\/open/);
   assert.match(orders, /confirmation-read-form/);
   assert.match(orders, /confirmation-retry-read-form/);
   assert.match(orders, /\/api\/app\/orders\/confirmations/);
@@ -14152,6 +14154,11 @@ test('Catholic member order APIs proxy with exact queries while public customer 
     headers: {...headers, 'Content-Type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const confirmationOpen = await proxyPublicRequest(request('/api/app/orders/confirmations/open?status=QUEUED'), env);
+  assert.equal(confirmationOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/orders/confirmations/open');
+  assert.equal(new URL(observed.url).search, '?status=QUEUED');
+  assert.equal((await proxyPublicRequest(request('/api/app/orders/confirmations/open?foo=1'), env)).status, 404);
   const confirmationRead = await proxyPublicRequest(request('/api/app/orders/confirmations?request_id=http-conf-queue-0001', {headers}), env);
   assert.equal(confirmationRead.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/orders/confirmations');

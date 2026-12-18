@@ -606,6 +606,7 @@ function publicRoute(pathname, method) {
       '/api/app/orders/staff/export/recorded': ['GET'],
       '/api/app/orders/confirmation': ['GET'],
       '/api/app/orders/confirmations': ['GET', 'POST'],
+      '/api/app/orders/confirmations/open': ['GET'],
       '/api/app/orders/confirmations/retry': ['GET', 'POST'],
       '/api/app/orders/shipment': ['GET'],
       '/api/app/orders/shipments/open': ['GET'],
@@ -9505,6 +9506,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     return /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/.test(profileCode)
       ? `?profile_code=${encodeURIComponent(profileCode)}`
       : null;
+  }
+  if (url.pathname === '/api/app/orders/confirmations/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['QUEUED', 'RETRY_QUEUED', 'FAILED_DEAD_LETTER'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/orders/confirmations') {
     if (method === 'POST') return [...params].length === 0 ? '' : null;

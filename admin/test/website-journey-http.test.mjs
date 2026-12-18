@@ -65,6 +65,7 @@ import {
   upsertCheckoutShippingOption,
   upsertCheckoutTaxProfile
 } from '../src/storefront-checkout-context-service.js';
+import {queueOrderConfirmation} from '../src/storefront-order-support-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -57892,4 +57893,69 @@ test('recorded checkout context is listed after the context', async () => {
   assert.equal((await call(env, '/api/app/orders/checkout-contexts/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/orders/checkout-contexts/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/orders/checkout-contexts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded order confirmation is listed after the confirmation', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'confirm-buyer', role: 'BUYER', prefix: 'confirm-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const confirmationTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM commerce_order_confirmations'
+  ).first())?.n || 0);
+  assert.equal(await confirmationTotal(), 0);
+  const empty = await call(env, '/api/app/orders/confirmations/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/orders/confirmations/open', {token: buyer.token})).response.status, 403);
+  const orderRef = 'bench-order-1001';
+  const created = await queueOrderConfirmation(env.DB, {
+    requestId: 'confirm-open-http1',
+    orderRef
+  }, ownerActor);
+  assert.equal(created.status, 'QUEUED');
+  assert.equal(created.live_email_sent, false);
+  assert.equal(created.order_ref, orderRef);
+  assert.equal(await confirmationTotal(), 1);
+  const open = await call(env, '/api/app/orders/confirmations/open?status=QUEUED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'QUEUED');
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.confirmation_id), false);
+  assert.equal(hidden.includes('cconf-'), false);
+  assert.equal(hidden.includes(orderRef), false);
+  assert.equal(hidden.includes('EMAIL_OUTBOX'), false);
+  assert.equal(hidden.includes('Confirmation for'), false);
+  assert.equal(hidden.includes('payment instrument'), false);
+  const stored = await env.DB.prepare(
+    'SELECT order_ref, status, delivery_channel, payload_summary FROM commerce_order_confirmations WHERE id=?'
+  ).bind(created.confirmation_id).first();
+  assert.equal(stored.order_ref, orderRef);
+  assert.equal(stored.status, 'QUEUED');
+  assert.equal(stored.delivery_channel, 'EMAIL_OUTBOX');
+  assert.equal(String(stored.payload_summary).includes(orderRef), true);
+  const retry = await call(env, '/api/app/orders/confirmations/open?status=RETRY_QUEUED', {token: ownerToken});
+  assert.equal(retry.response.status, 200);
+  assert.equal(retry.payload.items.length, 0);
+  const failed = await call(env, '/api/app/orders/confirmations/open?status=FAILED_DEAD_LETTER', {token: ownerToken});
+  assert.equal(failed.response.status, 200);
+  assert.equal(failed.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/orders/confirmations/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/confirmations/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/orders/confirmations/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/orders/confirmations/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

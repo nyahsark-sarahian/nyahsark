@@ -1582,6 +1582,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/contractor/protections',
   '/api/app/verified/checks',
   '/api/app/verified/checks/command',
+  '/api/app/verified/checks/recorded',
   '/api/app/verified/check',
   '/api/app/verified/reviews',
   '/api/app/verified/reviews/command',
@@ -2767,6 +2768,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/contractor/protections',
   '/api/app/verified/check',
   '/api/app/verified/checks/command',
+  '/api/app/verified/checks/recorded',
   '/api/app/verified/review',
   '/api/app/verified/reviews/command',
   '/api/app/verified/announcement',
@@ -27135,6 +27137,64 @@ async function dispatchMember(request, env, url) {
     ), 200, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/verified/checks/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT c.result, c.faith_scope
+       FROM verification_checks c
+       JOIN verified_comms_commands k
+         ON k.action='CHECK'
+        AND k.request_cmd_id=?
+        AND json_extract(k.result_json, '$.check_id')=c.id
+        AND json_extract(k.result_json, '$.submitted_code')=c.submitted_code
+        AND json_extract(k.result_json, '$.result')=c.result
+        AND json_extract(k.result_json, '$.evidence_summary')=c.evidence_summary
+        AND json_extract(k.result_json, '$.faith_scope')=c.faith_scope
+        AND json_extract(k.result_json, '$.content_hash')=c.content_hash
+        AND (
+          (json_extract(k.result_json, '$.announcement_id') IS NULL AND c.announcement_id IS NULL)
+          OR json_extract(k.result_json, '$.announcement_id')=c.announcement_id
+        )
+       WHERE c.faith_scope='CATHOLIC' AND c.result IN ('UNKNOWN','AUTHENTIC','MISMATCH')`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (rows.length !== 1 || rows[0].faith_scope !== 'CATHOLIC' || !['UNKNOWN', 'AUTHENTIC', 'MISMATCH'].includes(rows[0].result)) {
+      throw new HttpError(404, 'Verified check not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      result: rows[0].result,
+      announcement_matched: rows[0].result === 'AUTHENTIC',
+      live: false,
+      kyc_live: false,
+      payments_enabled: false,
+      file_uploaded: false,
+      emergency_dispatch: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      payment_executed: false,
+      public: false,
+      faith_scope: 'CATHOLIC'
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/verified/checks/command') {
     if (!url.searchParams.has('request_id')) throw new HttpError(404, 'Not found');

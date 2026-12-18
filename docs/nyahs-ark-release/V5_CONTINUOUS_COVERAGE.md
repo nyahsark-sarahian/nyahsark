@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Verified check read | Verified check read | LOCAL_TESTED |
 | Verified announcement read | Verified announcement read | LOCAL_TESTED |
 | Educational resource read | Educational resource read | LOCAL_TESTED |
 | Archive rights evidence read | Archive rights evidence read | LOCAL_TESTED |

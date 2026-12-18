@@ -79,6 +79,14 @@
       </label>
       <button class="button" type="submit">Check code</button>
     </form>
+    <form id="check-recorded-read-form" class="panel">
+      <h2>Read a stored verification check</h2>
+      <p>Owner only. Reads the stored check. The submitted code and evidence stay hidden. Live KYC stays off. Payments stay off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored check</button>
+    </form>
     <form id="check-command-read-form" class="panel">
       <h2>Read a verification check</h2>
       <p>Owner only. Reads a sandbox verification check that was already recorded. An availability note and an impersonation review stay off this read. The checks list stays a list. The check, announcement, submitted code, evidence, content hash, and account stay hidden. Live KYC stays off. Payments stay off. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

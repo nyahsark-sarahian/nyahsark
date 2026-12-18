@@ -974,6 +974,170 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded verified check is read after the check POST', async () => {
+  const {env} = await fixture();
+  const checkTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM verification_checks`
+  ).first())?.n || 0);
+  const checkBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    submitted_code: 'vchk-code-0001',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'vchk-boot-001', handle: 'vchk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vchk-login-01', handle: 'vchk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'vchk-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const shortRequest = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkBody('short')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await checkTotal(), 0);
+  const shortCode = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkBody('vchk-cod-0001', {submitted_code: 'short'})
+  });
+  assert.equal(shortCode.response.status, 400);
+  assert.equal(await checkTotal(), 0);
+  const hebrew = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkBody('vchk-heb-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await checkTotal(), 0);
+  const yiddish = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkBody('vchk-yid-0001', {storefront_key: 'YIDDISH'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await checkTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'vchk-buyer-01', handle: 'vchk-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'vchk-blogin01', handle: 'vchk-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'vchk-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: checkBody('vchk-buyer-02', {submitted_code: 'vchk-code-buy1'})
+  });
+  assert.equal(buyerPost.response.status, 201);
+  assert.equal(buyerPost.payload.result, 'UNKNOWN');
+  assert.equal(await checkTotal(), 1);
+  const created = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkBody('vchk-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.result, 'UNKNOWN');
+  assert.equal(created.payload.faith_scope, 'CATHOLIC');
+  assert.equal(await checkTotal(), 2);
+  const replay = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkBody('vchk-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await checkTotal(), 2);
+  const changedCode = await call(env, '/api/app/verified/checks', {
+    method: 'POST',
+    token: login.payload.token,
+    body: checkBody('vchk-art-http1', {submitted_code: 'vchk-code-chg1'})
+  });
+  assert.equal(changedCode.response.status, 409);
+  assert.equal(await checkTotal(), 2);
+  const buyerRead = await call(env, '/api/app/verified/checks/recorded?request_id=vchk-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/verified/checks/recorded?request_id=vchk-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/verified/checks/recorded?request_id=vchk-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/verified/checks/recorded?request_id=vchk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.result, 'UNKNOWN');
+  assert.equal(read.payload.announcement_matched, false);
+  assert.equal(read.payload.kyc_live, false);
+  assert.equal(read.payload.payments_enabled, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('vcc-chk-'), false);
+  assert.equal(hidden.includes('vchk-code-0001'), false);
+  assert.equal(hidden.includes('No matching authenticated'), false);
+  const command = await call(env, '/api/app/verified/checks/command?request_id=vchk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.result, 'UNKNOWN');
+  assert.equal(command.payload.kyc_live, false);
+  assert.equal(command.payload.payments_enabled, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM verified_comms_commands WHERE request_cmd_id=? AND action='CHECK'`
+  ).bind('vchk-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.result, 'UNKNOWN');
+  assert.equal(storedResult.submitted_code, 'vchk-code-0001');
+  assert.equal(storedResult.announcement_id, null);
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(typeof storedResult.evidence_summary, 'string');
+  const storedCheck = await env.DB.prepare(
+    `SELECT result, submitted_code, announcement_id, faith_scope, evidence_summary FROM verification_checks WHERE id=?`
+  ).bind(created.payload.check_id).first();
+  assert.equal(storedCheck?.result, 'UNKNOWN');
+  assert.equal(storedCheck?.submitted_code, 'vchk-code-0001');
+  assert.equal(storedCheck?.announcement_id, null);
+  assert.equal(storedCheck?.faith_scope, 'CATHOLIC');
+  assert.equal(storedCheck?.evidence_summary, storedResult.evidence_summary);
+});
+
 test('recorded verified announcement is read after the announcement POST', async () => {
   const {env} = await fixture();
   const announcementTotal = async () => Number((await env.DB.prepare(

@@ -1329,6 +1329,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/orders/boundaries/publication-targets',
   '/api/app/orders/boundaries/publication-target',
   '/api/app/orders/delays',
+  '/api/app/orders/delays/open',
   '/api/app/orders/delay',
   '/api/app/orders/delays/acknowledge',
   '/api/app/orders/proofs',
@@ -2852,6 +2853,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/orders/boundaries/marketplace',
   '/api/app/orders/boundaries/publication-target',
   '/api/app/orders/delays',
+  '/api/app/orders/delays/open',
   '/api/app/orders/delays/acknowledge',
   '/api/app/orders/delay',
   '/api/app/orders/proofs',
@@ -12207,6 +12209,61 @@ async function dispatchMember(request, env, url) {
       inferFaithFromArtisan: body.infer_faith_from_artisan
     });
     return publicJson(result, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/orders/delays/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['staff_task_status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']);
+    const reasons = new Set(['MATERIAL_DELAY', 'CAPACITY_SHIFT', 'QUALITY_HOLD', 'CARRIER_DELAY']);
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('staff_task_status');
+    if (url.searchParams.getAll('staff_task_status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMemberMtoDelays(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !status || item.staff_task_status === status)
+      .map((item) => ({
+        staff_task_status: states.has(item.staff_task_status) ? item.staff_task_status : 'OPEN',
+        reason_code: reasons.has(item.reason_code) ? item.reason_code : 'unavailable',
+        previous_promise_date: typeof item.previous_promise_date === 'string' && datePattern.test(item.previous_promise_date) ? item.previous_promise_date : 'unavailable',
+        new_promise_date: typeof item.new_promise_date === 'string' && datePattern.test(item.new_promise_date) ? item.new_promise_date : 'unavailable',
+        customer_notified: false,
+        money_moved: false,
+        live_email_sent: false,
+        faith_scope: 'CATHOLIC',
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      customer_notified: false,
+      money_moved: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/orders/delays') {
     const requestId = url.searchParams.get('request_id');

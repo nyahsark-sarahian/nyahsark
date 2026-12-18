@@ -2238,6 +2238,30 @@ document.getElementById('delay-form')?.addEventListener('submit', async (event) 
   }
 });
 
+document.getElementById('delay-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('delay-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/orders/delays/open?staff_task_status=OPEN');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const reasons = new Set(['MATERIAL_DELAY', 'CAPACITY_SHIFT', 'QUALITY_HOLD', 'CARRIER_DELAY']);
+    const states = new Set(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']);
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+    const safe = items?.every((item) => states.has(item?.staff_task_status) && reasons.has(item?.reason_code) && datePattern.test(item?.previous_promise_date || '') && datePattern.test(item?.new_promise_date || '') && item?.customer_notified === false && item?.money_moved === false && item?.live_email_sent === false && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.customer_notified === false && payload.money_moved === false && payload.identity_verification?.enabled === false
+        ? 'Visible delays keep the notice id hidden.'
+        : (payload?.error || 'Visible delays could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('delay-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

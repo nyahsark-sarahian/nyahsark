@@ -523,3 +523,106 @@ test('Parish on behalf save keeps the request queued when the fields stay closed
   assert.match(done.status, /on behalf of another person/i);
   assert.match(done.status, /queued/i);
 });
+
+function reloadClient({listed, selected} = {}) {
+  return {
+    async createRequest() { return requestRow(); },
+    async listMine() {
+      return {
+        items: listed === undefined ? [] : [requestRow(listed)],
+        live_email: false,
+        emergency: false,
+        aid_promised: false
+      };
+    },
+    async getRequest() { return requestRow(selected); }
+  };
+}
+
+async function submitReloadCase(kind, fields) {
+  const shell = createParishAssistanceShell({
+    session: parishSession(),
+    client: reloadClient(fields)
+  });
+  shell.setCategoryId('cat-aaaaaaaa');
+  shell.setNotes(kind === 'behalf' ? 'A household visit.' : 'A parish visit.');
+  return kind === 'behalf' ? shell.submitOnBehalf() : shell.submitRequest();
+}
+
+test('Parish request list refuses an empty status', async () => {
+  const done = await submitReloadCase('request', {listed: {status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish request list refuses an empty faith scope', async () => {
+  const done = await submitReloadCase('request', {listed: {faith_scope: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish request open refuses an empty status', async () => {
+  const done = await submitReloadCase('request', {selected: {status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish request open refuses an empty faith scope', async () => {
+  const done = await submitReloadCase('request', {selected: {faith_scope: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish on behalf list refuses an empty status', async () => {
+  const done = await submitReloadCase('behalf', {listed: {status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish on behalf list refuses an empty faith scope', async () => {
+  const done = await submitReloadCase('behalf', {listed: {faith_scope: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish on behalf open refuses an empty status', async () => {
+  const done = await submitReloadCase('behalf', {selected: {status: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish on behalf open refuses an empty faith scope', async () => {
+  const done = await submitReloadCase('behalf', {selected: {faith_scope: ''}});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live email/i);
+});
+
+test('Parish request reload keeps the request queued when the fields are omitted', async () => {
+  const omitted = {status: 'OMIT', faith_scope: 'OMIT'};
+  const done = await submitReloadCase('request', {listed: omitted, selected: omitted});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /human minister/i);
+  assert.match(done.status, /Not emergency dispatch/i);
+});
+
+test('Parish on behalf reload keeps the request queued when the fields are omitted', async () => {
+  const omitted = {status: 'OMIT', faith_scope: 'OMIT'};
+  const done = await submitReloadCase('behalf', {listed: omitted, selected: omitted});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /on behalf of another person/i);
+  assert.match(done.status, /queued/i);
+});
+
+test('Parish request reload keeps the request queued when the fields stay closed', async () => {
+  const done = await submitReloadCase('request', {listed: {}, selected: {}});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /human minister/i);
+  assert.match(done.status, /Not emergency dispatch/i);
+});
+
+test('Parish on behalf reload keeps the request queued when the fields stay closed', async () => {
+  const done = await submitReloadCase('behalf', {listed: {}, selected: {}});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /on behalf of another person/i);
+  assert.match(done.status, /queued/i);
+});

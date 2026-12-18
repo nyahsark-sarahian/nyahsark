@@ -547,6 +547,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (listed?.status && listed.status !== 'SUBMITTED') {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (listed?.status === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (listed?.category_id && listed.category_id !== categoryId) {
           throw new Error('Parish assistance app refused live email.');
         }
@@ -562,6 +565,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (listed?.faith_scope && listed.faith_scope !== 'CATHOLIC') {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (listed?.faith_scope === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (created.authority_note && listed?.authority_note && listed.authority_note !== created.authority_note) {
           throw new Error('Parish assistance app refused live email.');
         }
@@ -572,6 +578,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if ((selected?.status && selected.status !== 'SUBMITTED') || selected?.for_self === false) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (selected?.status === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (selected?.category_id && selected.category_id !== categoryId) {
           throw new Error('Parish assistance app refused live email.');
         }
@@ -579,6 +588,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (selected?.faith_scope && selected.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selected?.faith_scope === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         if (created.request_id && selected?.request_id && selected.request_id !== created.request_id) {
@@ -637,6 +649,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if (listed?.status && listed.status !== 'SUBMITTED') {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (listed?.status === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (listed?.category_id && listed.category_id !== categoryId) {
           throw new Error('Parish assistance app refused live email.');
         }
@@ -644,6 +659,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (listed?.faith_scope && listed.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (listed?.faith_scope === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         if (created.requester_subject && listed?.requester_subject && listed.requester_subject !== created.requester_subject) {
@@ -662,6 +680,9 @@ export function createParishAssistanceShell({session, client} = {}) {
         if ((selected?.status && selected.status !== 'SUBMITTED') || selected?.for_self === true) {
           throw new Error('Parish assistance app refused live email.');
         }
+        if (selected?.status === '') {
+          throw new Error('Parish assistance app refused live email.');
+        }
         if (selected?.category_id && selected.category_id !== categoryId) {
           throw new Error('Parish assistance app refused live email.');
         }
@@ -669,6 +690,9 @@ export function createParishAssistanceShell({session, client} = {}) {
           throw new Error('Parish assistance app refused live email.');
         }
         if (selected?.faith_scope && selected.faith_scope !== 'CATHOLIC') {
+          throw new Error('Parish assistance app refused live email.');
+        }
+        if (selected?.faith_scope === '') {
           throw new Error('Parish assistance app refused live email.');
         }
         if (selected?.authority_note && selected.authority_note !== sentAuthority) {

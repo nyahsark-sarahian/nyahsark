@@ -22900,6 +22900,16 @@ test('recorded meter is read after the meter POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await meterTotal(), 0);
+  const meterEmpty = await call(env, '/api/app/facilities-management/meters/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(meterEmpty.response.status, 200);
+  assert.deepEqual(meterEmpty.payload.items, []);
+  assert.equal(meterEmpty.payload.identity_verification.enabled, false);
+  const meterBad = await call(env, '/api/app/facilities-management/meters/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(meterBad.response.status, 400);
+  const meterPhoto = await call(env, '/api/app/facilities-management/meters/open?photo=1', {token: login.payload.token});
+  assert.equal(meterPhoto.response.status, 400);
+  const meterStorefront = await call(env, '/api/app/facilities-management/meters/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(meterStorefront.response.status, 404);
   const created = await call(env, '/api/app/facilities-management/meters', {
     method: 'POST',
     token: login.payload.token,
@@ -22959,6 +22969,34 @@ test('recorded meter is read after the meter POST', async () => {
   assert.equal(command.payload.surveillance_or_control, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox meter'), false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox baseline'), false);
+  const meterBuyer = await call(env, '/api/app/facilities-management/meters/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(meterBuyer.response.status, 403);
+  const meterInactive = await call(env, '/api/app/facilities-management/meters/open?status=INACTIVE', {token: login.payload.token});
+  assert.equal(meterInactive.response.status, 200);
+  assert.deepEqual(meterInactive.payload.items, []);
+  const meterOpen = await call(env, '/api/app/facilities-management/meters/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(meterOpen.response.status, 200);
+  assert.equal(meterOpen.payload.items.length, 1);
+  assert.equal(meterOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(meterOpen.payload.items[0].surveillance_or_control, false);
+  assert.equal(meterOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(meterOpen.payload.items[0].live_email, false);
+  assert.equal(meterOpen.payload.items[0].live_payment, false);
+  assert.equal(meterOpen.payload.identity_verification.enabled, false);
+  assert.equal(meterOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(meterOpen.payload.payment_executed, false);
+  assert.equal(meterOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const meterText = JSON.stringify(meterOpen.payload);
+  assert.equal(meterText.includes('Sandbox meter'), false);
+  assert.equal(meterText.includes('sandbox-meter'), false);
+  assert.equal(meterText.includes('Sandbox source'), false);
+  assert.equal(meterText.includes('Sandbox interval'), false);
+  assert.equal(meterText.includes('Sandbox baseline'), false);
+  assert.equal(meterText.includes('fac-mtr-'), false);
+  assert.equal(meterText.includes('legal advice'), false);
+  const metersStill = await call(env, '/api/app/facilities-management/meters', {token: login.payload.token});
+  assert.equal(metersStill.response.status, 200);
+  assert.equal(JSON.stringify(metersStill.payload).includes('Sandbox meter'), true);
 });
 
 test('recorded maintenance report is read after the report POST', async () => {

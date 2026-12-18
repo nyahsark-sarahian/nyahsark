@@ -120,6 +120,12 @@
       <label>Baseline <input name="baseline_label" type="text" required minlength="1" maxlength="160"></label>
       <button class="button" type="submit">Register meter</button>
     </form>
+    <form id="facilities-meter-open-read-form" class="panel">
+      <h2>Read visible facility meters</h2>
+      <p>Owner only. Lists active facility meters. The meter, the source, and the baseline stay hidden. No surveillance is enabled and nothing is sent.</p>
+      <button class="button" type="submit">Read visible facility meters</button>
+      <p id="facilities-meter-open-status" role="status"></p>
+    </form>
     <form id="facilities-meter-recorded-read-form" class="panel">
       <h2>Read a stored meter</h2>
       <p>Owner only. Reads the stored active meter. Surveillance and control stay off. The meter, source, interval, and baseline stay hidden.</p>

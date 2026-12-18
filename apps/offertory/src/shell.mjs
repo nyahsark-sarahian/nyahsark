@@ -1560,6 +1560,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (listed?.faith_scope && listed.faith_scope !== 'CATHOLIC') {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (listed?.faith_scope != null && listed.faith_scope !== 'CATHOLIC') {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         intents = Array.isArray(listed.items) ? listed.items : [];
         const pledged = intents.find((item) => item?.intent_id === created.intent_id);
         if (pledged) rejectCampaignGift(pledged);
@@ -1762,6 +1765,9 @@ export function createOffertoryShell({client, session} = {}) {
         const campaignId = selectedCampaign.campaign_id;
         selectedCampaign = rejectCharged(await client.getCampaign(campaignId));
         if (selectedCampaign.payments_processed || Number(selectedCampaign.received_cents) > 0 || selectedCampaign.accepting_gifts === false || selectedCampaign.status === 'CLOSED' || (selectedCampaign.received_basis && selectedCampaign.received_basis !== 'NO_PAYMENTS_PROCESSED')) {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
+        if (selectedCampaign.received_basis != null && selectedCampaign.received_basis !== 'NO_PAYMENTS_PROCESSED') {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
         if (campaignId && selectedCampaign?.campaign_id && selectedCampaign.campaign_id !== campaignId) {

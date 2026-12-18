@@ -11984,7 +11984,7 @@ test('Offertory campaign gift reload refuses a different created time', async ()
   assert.equal(reads, 1);
 });
 
-function campaignGiftClient({createExtra = {}, loadExtra = {}, reads}) {
+function campaignGiftClient({createExtra = {}, loadExtra = {}, listExtra = {}, reads}) {
   return {
     async getCampaign() {
       return {
@@ -12016,7 +12016,7 @@ function campaignGiftClient({createExtra = {}, loadExtra = {}, reads}) {
       };
     },
     async listIntents() {
-      return {items: [], faith_scope: 'CATHOLIC', charged: false};
+      return {items: [], faith_scope: 'CATHOLIC', charged: false, ...listExtra};
     },
     async getIntent() {
       reads.count += 1;
@@ -12037,6 +12037,78 @@ function campaignGiftClient({createExtra = {}, loadExtra = {}, reads}) {
     }
   };
 }
+
+function campaignBasisClient({basis, reads}) {
+  let loads = 0;
+  const base = campaignGiftClient({reads});
+  return {
+    ...base,
+    async getCampaign() {
+      loads += 1;
+      const row = await base.getCampaign();
+      if (loads > 1 && basis === undefined) delete row.received_basis;
+      if (loads > 1 && basis !== undefined) row.received_basis = basis;
+      return row;
+    }
+  };
+}
+
+async function openCampaignGift(client) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({session, client});
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  return shell;
+}
+
+test('Offertory campaign gift list refuses an empty listed faith scope', async () => {
+  const reads = {count: 0};
+  const shell = await openCampaignGift(campaignGiftClient({
+    createExtra: {faith_scope: undefined},
+    listExtra: {faith_scope: ''},
+    reads
+  }));
+  const saved = shell.submitCampaignGift();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads.count, 0);
+});
+
+test('Offertory campaign gift list keeps the pledge when the listed faith scope is omitted', async () => {
+  const reads = {count: 0};
+  const shell = await openCampaignGift(campaignGiftClient({
+    createExtra: {faith_scope: undefined},
+    listExtra: {faith_scope: undefined},
+    reads
+  }));
+  const done = await shell.submitCampaignGift();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged campaign pledge recorded/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory campaign gift reload refuses an empty received basis', async () => {
+  const reads = {count: 0};
+  const shell = await openCampaignGift(campaignBasisClient({basis: '', reads}));
+  const saved = shell.submitCampaignGift();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged campaign listing/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory campaign gift reload keeps the pledge when the received basis is omitted', async () => {
+  const reads = {count: 0};
+  const shell = await openCampaignGift(campaignBasisClient({basis: undefined, reads}));
+  const done = await shell.submitCampaignGift();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged campaign pledge recorded/i);
+  assert.equal(reads.count, 1);
+});
 
 test('Offertory campaign gift save refuses an empty cadence', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});

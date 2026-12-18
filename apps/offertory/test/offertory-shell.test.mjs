@@ -107517,3 +107517,34 @@ test('Offertory campaign gift keeps the campaign when it is not expired', async 
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Nothing was charged/i);
 });
+
+test('Offertory post subscribe refuses an empty canceled flag', async () => {
+  const done = await subscribeFlagCase({canceled: ''}, {});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'post');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory post subscribe keeps the announcement when the canceled flag is omitted', async () => {
+  const done = await subscribeFlagCase({canceled: undefined}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Subscribed in-app/i);
+});
+
+test('Offertory post subscribe reload refuses an empty canceled flag', async () => {
+  const done = await subscribeFlagCase({}, {canceled: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory post subscribe reload keeps the announcement when the canceled flag is omitted', async () => {
+  const done = await subscribeFlagCase({}, {canceled: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Subscribed in-app/i);
+});
+
+test('Offertory post subscribe keeps the announcement when canceled stays false', async () => {
+  const done = await subscribeFlagCase({canceled: false}, {canceled: false});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No live email/i);
+});

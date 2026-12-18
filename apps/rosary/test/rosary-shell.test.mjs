@@ -7500,6 +7500,81 @@ for (const [key, label] of languageResourceFlags) {
   });
 }
 
+function manuscriptWorkRow(overrides = {}, omit = []) {
+  const row = {
+    work_id: 'manuscript-aaaaaaaa',
+    transcription_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function manuscriptWorkPayload(overrides = {}, omit = [], item = manuscriptWorkRow()) {
+  const row = {
+    items: item ? [item] : [],
+    transcription_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function manuscriptWorkCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectManuscriptWorks() { return payload; }
+    }
+  });
+  return shell.openManuscriptWorks();
+}
+
+const manuscriptWorkFlags = [
+  ['transcription_published', 'transcription'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of manuscriptWorkFlags) {
+  test(`Rosary manuscript works refuses an empty ${label} flag`, async () => {
+    const done = await manuscriptWorkCase(manuscriptWorkPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website manuscript works/i);
+  });
+  test(`Rosary manuscript works keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await manuscriptWorkCase(manuscriptWorkPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Manuscript works stay on the website Worker/i);
+  });
+  test(`Rosary manuscript works refuses an empty ${label} flag on a manuscript row`, async () => {
+    const done = await manuscriptWorkCase(manuscriptWorkPayload({}, [], manuscriptWorkRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website manuscript works/i);
+  });
+  test(`Rosary manuscript works keeps the overlay when a manuscript row ${label} flag is omitted`, async () => {
+    const done = await manuscriptWorkCase(manuscriptWorkPayload({}, [], manuscriptWorkRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Manuscript works stay on the website Worker/i);
+  });
+}
+
+test('Rosary manuscript works keeps the overlay when stored bytes are zero', async () => {
+  const done = await manuscriptWorkCase(manuscriptWorkPayload({file_bytes_stored: 0}, [], manuscriptWorkRow({file_bytes_stored: 0})));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Manuscript works stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

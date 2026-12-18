@@ -5307,6 +5307,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.transcription_published || payload.file_bytes_stored || payload.upload_accepted || payload.live_email) {
       throw new Error('Native app refused website manuscript works.');
     }
+    if (payload.transcription_published === '') {
+      throw new Error('Native app refused website manuscript works.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website manuscript works.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website manuscript works.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website manuscript works.');
+    }
+    const manuscriptItems = Array.isArray(payload.items) ? payload.items : [];
+    if (manuscriptItems.some((item) => item?.transcription_published || item?.file_bytes_stored || item?.upload_accepted || item?.live_email)) {
+      throw new Error('Native app refused website manuscript works.');
+    }
+    if (manuscriptItems.some((item) => item?.transcription_published === '')) {
+      throw new Error('Native app refused website manuscript works.');
+    }
+    if (manuscriptItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website manuscript works.');
+    }
+    if (manuscriptItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website manuscript works.');
+    }
+    if (manuscriptItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website manuscript works.');
+    }
     return {route: 'website-manuscripts', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-sacred-works') {

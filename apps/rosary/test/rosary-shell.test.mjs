@@ -7437,6 +7437,69 @@ for (const [key, label] of ociaProgramFlags) {
   });
 }
 
+function languageResourceRow(overrides = {}, omit = []) {
+  const row = {
+    resource_id: 'language-aaaaaaaa',
+    publication_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function languageResourcePayload(overrides = {}, omit = [], item = languageResourceRow()) {
+  const row = {
+    items: item ? [item] : [],
+    publication_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function languageResourceCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectLanguageResources() { return payload; }
+    }
+  });
+  return shell.openLanguageResources();
+}
+
+const languageResourceFlags = [
+  ['publication_sent', 'publication'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of languageResourceFlags) {
+  test(`Rosary language resources refuses an empty ${label} flag`, async () => {
+    const done = await languageResourceCase(languageResourcePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website language resources/i);
+  });
+  test(`Rosary language resources keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await languageResourceCase(languageResourcePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Language resources stay on the website Worker/i);
+  });
+  test(`Rosary language resources refuses an empty ${label} flag on a resource row`, async () => {
+    const done = await languageResourceCase(languageResourcePayload({}, [], languageResourceRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website language resources/i);
+  });
+  test(`Rosary language resources keeps the overlay when a resource row ${label} flag is omitted`, async () => {
+    const done = await languageResourceCase(languageResourcePayload({}, [], languageResourceRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Language resources stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

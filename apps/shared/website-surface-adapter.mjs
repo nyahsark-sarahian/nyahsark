@@ -5284,6 +5284,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.publication_sent || payload.live_email) {
       throw new Error('Native app refused website language resources.');
     }
+    if (payload.publication_sent === '') {
+      throw new Error('Native app refused website language resources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website language resources.');
+    }
+    const languageResourceItems = Array.isArray(payload.items) ? payload.items : [];
+    if (languageResourceItems.some((item) => item?.publication_sent || item?.live_email)) {
+      throw new Error('Native app refused website language resources.');
+    }
+    if (languageResourceItems.some((item) => item?.publication_sent === '')) {
+      throw new Error('Native app refused website language resources.');
+    }
+    if (languageResourceItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website language resources.');
+    }
     return {route: 'website-language', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-manuscripts') {

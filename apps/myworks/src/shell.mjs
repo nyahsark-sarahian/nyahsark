@@ -2210,6 +2210,9 @@ export function createMyWorksShell({
         if (subscribed.post_type && subscribed.post_type !== 'EVENT' && subscribed.post_type !== 'ANNOUNCEMENT') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (subscribed.post_type === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (subscribed.event_id && subscribed.event_id !== value) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
@@ -2224,6 +2227,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedEvent.post_type && selectedEvent.post_type !== 'EVENT' && selectedEvent.post_type !== 'ANNOUNCEMENT') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedEvent.post_type === '') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedEvent?.event_id && selectedEvent.event_id !== value) {
@@ -2274,6 +2280,9 @@ export function createMyWorksShell({
         if (unsubscribed.post_type && unsubscribed.post_type !== 'EVENT' && unsubscribed.post_type !== 'ANNOUNCEMENT') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
+        if (unsubscribed.post_type === '') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
         if (unsubscribed.event_id && unsubscribed.event_id !== value) {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
@@ -2288,6 +2297,9 @@ export function createMyWorksShell({
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedEvent.post_type && selectedEvent.post_type !== 'EVENT' && selectedEvent.post_type !== 'ANNOUNCEMENT') {
+          throw new Error('MyWorks app refused a dispatch promise.');
+        }
+        if (selectedEvent.post_type === '') {
           throw new Error('MyWorks app refused a dispatch promise.');
         }
         if (selectedEvent?.event_id && selectedEvent.event_id !== value) {

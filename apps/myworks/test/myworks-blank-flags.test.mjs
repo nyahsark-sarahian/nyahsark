@@ -71,7 +71,7 @@ async function archiveCase({archivedExtra, testimonyExtra, listExtra, itemExtra,
   return shell.archiveTestimony('testimony-aaaaaaaa');
 }
 
-function eventRow(subscribed) {
+function eventRow(subscribed, extra = {}) {
   const row = {
     event_id: 'event-aaaaaaaa',
     dispatch: false,
@@ -79,6 +79,10 @@ function eventRow(subscribed) {
     post_type: 'EVENT'
   };
   if (subscribed !== 'OMIT') row.subscribed = subscribed;
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
   return row;
 }
 
@@ -1214,5 +1218,95 @@ test('MyWorks intention open keeps the intention private when privacy stays clos
   const done = await intentionOpenCase();
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Private prayer intention/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+async function subscribeEventCase(actionExtra, loadedExtra = {}) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async subscribeEvent() { return eventRow(true, actionExtra); },
+      async getEvent() { return eventRow(true, loadedExtra); }
+    }
+  });
+  return shell.subscribeEvent('event-aaaaaaaa');
+}
+
+async function unsubscribeEventCase(actionExtra, loadedExtra = {}) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async unsubscribeEvent() { return eventRow(false, actionExtra); },
+      async getEvent() { return eventRow(false, loadedExtra); }
+    }
+  });
+  return shell.unsubscribeEvent('event-aaaaaaaa');
+}
+
+test('MyWorks event subscribe refuses an empty action post type', async () => {
+  const done = await subscribeEventCase({post_type: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks event subscribe refuses an empty reloaded post type', async () => {
+  const done = await subscribeEventCase({}, {post_type: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks event unsubscribe refuses an empty action post type', async () => {
+  const done = await unsubscribeEventCase({post_type: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks event unsubscribe refuses an empty reloaded post type', async () => {
+  const done = await unsubscribeEventCase({}, {post_type: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks event subscribe keeps the subscription in app when the post type is omitted', async () => {
+  const done = await subscribeEventCase({post_type: 'OMIT'}, {post_type: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Subscribed in-app/i);
+  assert.match(done.status, /No live email/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks event unsubscribe keeps the removal in app when the post type is omitted', async () => {
+  const done = await unsubscribeEventCase({post_type: 'OMIT'}, {post_type: 'OMIT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unsubscribed in-app/i);
+  assert.match(done.status, /No live email/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks event subscribe keeps an event in app when the post type stays closed', async () => {
+  const done = await subscribeEventCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Subscribed in-app/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks event subscribe keeps an announcement in app when the post type stays closed', async () => {
+  const done = await subscribeEventCase({post_type: 'ANNOUNCEMENT'}, {post_type: 'ANNOUNCEMENT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Subscribed in-app/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks event unsubscribe keeps an event in app when the post type stays closed', async () => {
+  const done = await unsubscribeEventCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unsubscribed in-app/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks event unsubscribe keeps an announcement in app when the post type stays closed', async () => {
+  const done = await unsubscribeEventCase({post_type: 'ANNOUNCEMENT'}, {post_type: 'ANNOUNCEMENT'});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Unsubscribed in-app/i);
   assert.match(done.status, /Not dispatched/i);
 });

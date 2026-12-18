@@ -8846,6 +8846,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.review_published || payload.live_email) {
       throw new Error('Native app refused website seminary reviews.');
     }
+    if (payload.review_published === '') {
+      throw new Error('Native app refused website seminary reviews.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website seminary reviews.');
+    }
+    const seminaryReviewItems = Array.isArray(payload.items) ? payload.items : [];
+    if (seminaryReviewItems.some((item) => item?.review_published || item?.live_email)) {
+      throw new Error('Native app refused website seminary reviews.');
+    }
+    if (seminaryReviewItems.some((item) => item?.review_published === '')) {
+      throw new Error('Native app refused website seminary reviews.');
+    }
+    if (seminaryReviewItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website seminary reviews.');
+    }
     return {route: 'website-seminary-reviews', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-seminary-submissions') {

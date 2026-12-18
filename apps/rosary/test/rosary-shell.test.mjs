@@ -17044,6 +17044,81 @@ test('Rosary seminary enrollments keeps the overlay when the closed flags are fa
   assert.match(done.status, /Seminary enrollments stay on the website Worker/i);
 });
 
+function seminaryReviewRow(overrides = {}, omit = []) {
+  const row = {
+    review_id: 'review-aaaaaaaa',
+    review_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function seminaryReviewPayload(overrides = {}, omit = [], item = seminaryReviewRow()) {
+  const row = {
+    items: item ? [item] : [],
+    review_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function seminaryReviewCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSeminaryReviews() { return payload; }
+    }
+  });
+  return shell.openSeminaryReviews();
+}
+
+const seminaryReviewFlags = [
+  ['review_published', 'review'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of seminaryReviewFlags) {
+  test(`Rosary seminary reviews refuses an empty ${label} flag`, async () => {
+    const done = await seminaryReviewCase(seminaryReviewPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website seminary reviews/i);
+  });
+  test(`Rosary seminary reviews keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await seminaryReviewCase(seminaryReviewPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Seminary reviews stay on the website Worker/i);
+  });
+  test(`Rosary seminary reviews refuses an empty ${label} flag on a review row`, async () => {
+    const done = await seminaryReviewCase(seminaryReviewPayload({}, [], seminaryReviewRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website seminary reviews/i);
+  });
+  test(`Rosary seminary reviews keeps the overlay when a review row ${label} flag is omitted`, async () => {
+    const done = await seminaryReviewCase(seminaryReviewPayload({}, [], seminaryReviewRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Seminary reviews stay on the website Worker/i);
+  });
+}
+
+test('Rosary seminary reviews keeps the overlay when the closed flags are false', async () => {
+  const done = await seminaryReviewCase(seminaryReviewPayload({
+    review_published: false,
+    live_email: false
+  }, [], seminaryReviewRow({
+    review_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Seminary reviews stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

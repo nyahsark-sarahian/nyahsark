@@ -7185,6 +7185,69 @@ test('Rosary accessibility facts keeps the overlay when a live WCAG claim is fal
   assert.match(done.status, /Accessibility facts stay on the website Worker/i);
 });
 
+function volunteerCompletionRow(overrides = {}, omit = []) {
+  const row = {
+    completion_id: 'completion-aaaaaaaa',
+    completion_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function volunteerCompletionPayload(overrides = {}, omit = [], item = volunteerCompletionRow()) {
+  const row = {
+    items: item ? [item] : [],
+    completion_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function volunteerCompletionCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVolunteerCompletions() { return payload; }
+    }
+  });
+  return shell.openVolunteerCompletions();
+}
+
+const volunteerCompletionFlags = [
+  ['completion_sent', 'completion'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of volunteerCompletionFlags) {
+  test(`Rosary volunteer completions refuses an empty ${label} flag`, async () => {
+    const done = await volunteerCompletionCase(volunteerCompletionPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website volunteer completions/i);
+  });
+  test(`Rosary volunteer completions keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await volunteerCompletionCase(volunteerCompletionPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Volunteer completions stay on the website Worker/i);
+  });
+  test(`Rosary volunteer completions refuses an empty ${label} flag on a completion row`, async () => {
+    const done = await volunteerCompletionCase(volunteerCompletionPayload({}, [], volunteerCompletionRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website volunteer completions/i);
+  });
+  test(`Rosary volunteer completions keeps the overlay when a completion row ${label} flag is omitted`, async () => {
+    const done = await volunteerCompletionCase(volunteerCompletionPayload({}, [], volunteerCompletionRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Volunteer completions stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

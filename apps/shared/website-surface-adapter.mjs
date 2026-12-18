@@ -5192,6 +5192,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.completion_sent || payload.live_email) {
       throw new Error('Native app refused website volunteer completions.');
     }
+    if (payload.completion_sent === '') {
+      throw new Error('Native app refused website volunteer completions.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website volunteer completions.');
+    }
+    const volunteerCompletionItems = Array.isArray(payload.items) ? payload.items : [];
+    if (volunteerCompletionItems.some((item) => item?.completion_sent || item?.live_email)) {
+      throw new Error('Native app refused website volunteer completions.');
+    }
+    if (volunteerCompletionItems.some((item) => item?.completion_sent === '')) {
+      throw new Error('Native app refused website volunteer completions.');
+    }
+    if (volunteerCompletionItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website volunteer completions.');
+    }
     return {route: 'website-volunteer-completions', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-announcements') {

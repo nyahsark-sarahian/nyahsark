@@ -7214,6 +7214,208 @@ test('Rosary device notice keeps the notice when the maintenance kind is omitted
   assert.equal(laterReads, 1);
 });
 
+test('Rosary device notice refuses an empty listed status', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let laterReads = 0;
+  let queued = false;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        if (queued) laterReads += 1;
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false,
+          connection_status: 'REGISTERED',
+          maintenance_notices: []
+        };
+      },
+      async queueDeviceNotice() {
+        queued = true;
+        return {
+          notice_id: 'ros-notice-aaaaaaaa',
+          live_email: false,
+          hardware: false,
+          channel: 'IN_APP_QUEUED',
+          kind: 'MAINTENANCE',
+          status: 'QUEUED',
+          delivery_guaranteed: false,
+          items: [{
+            notice_id: 'ros-notice-bbbbbbbb',
+            live_email: false,
+            hardware: false,
+            channel: 'IN_APP_QUEUED',
+            kind: 'MAINTENANCE',
+            status: '',
+            delivery_guaranteed: false
+          }]
+        };
+      }
+    }
+  });
+  const opened = shell.openDeviceDiagnostic('ros-device-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(laterReads, 0);
+});
+
+test('Rosary device notice keeps the notice when the listed status is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let laterReads = 0;
+  let queued = false;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        if (queued) laterReads += 1;
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false,
+          connection_status: 'REGISTERED',
+          maintenance_notices: []
+        };
+      },
+      async queueDeviceNotice() {
+        queued = true;
+        return {
+          notice_id: 'ros-notice-aaaaaaaa',
+          live_email: false,
+          hardware: false,
+          channel: 'IN_APP_QUEUED',
+          kind: 'MAINTENANCE',
+          status: 'QUEUED',
+          delivery_guaranteed: false,
+          items: [{
+            notice_id: 'ros-notice-bbbbbbbb',
+            live_email: false,
+            hardware: false,
+            channel: 'IN_APP_QUEUED',
+            kind: 'MAINTENANCE',
+            delivery_guaranteed: false
+          }]
+        };
+      }
+    }
+  });
+  const done = await shell.openDeviceDiagnostic('ros-device-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(laterReads, 1);
+});
+
+test('Rosary device notice refuses an empty listed kind', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let laterReads = 0;
+  let queued = false;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        if (queued) laterReads += 1;
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false,
+          connection_status: 'REGISTERED',
+          maintenance_notices: []
+        };
+      },
+      async queueDeviceNotice() {
+        queued = true;
+        return {
+          notice_id: 'ros-notice-aaaaaaaa',
+          live_email: false,
+          hardware: false,
+          channel: 'IN_APP_QUEUED',
+          kind: 'MAINTENANCE',
+          status: 'QUEUED',
+          delivery_guaranteed: false,
+          items: [{
+            notice_id: 'ros-notice-bbbbbbbb',
+            live_email: false,
+            hardware: false,
+            channel: 'IN_APP_QUEUED',
+            kind: '',
+            status: 'QUEUED',
+            delivery_guaranteed: false
+          }]
+        };
+      }
+    }
+  });
+  const opened = shell.openDeviceDiagnostic('ros-device-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(laterReads, 0);
+});
+
+test('Rosary device notice keeps the notice when the listed kind is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let laterReads = 0;
+  let queued = false;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getDevice() {
+        if (queued) laterReads += 1;
+        return {
+          device_id: 'ros-device-aaaaaaaa',
+          hardware: false,
+          lighting: false,
+          illuminated: false,
+          hardware_claim_verified: false,
+          live_email: false,
+          connection_status: 'REGISTERED',
+          maintenance_notices: []
+        };
+      },
+      async queueDeviceNotice() {
+        queued = true;
+        return {
+          notice_id: 'ros-notice-aaaaaaaa',
+          live_email: false,
+          hardware: false,
+          channel: 'IN_APP_QUEUED',
+          kind: 'MAINTENANCE',
+          status: 'QUEUED',
+          delivery_guaranteed: false,
+          items: [{
+            notice_id: 'ros-notice-bbbbbbbb',
+            live_email: false,
+            hardware: false,
+            channel: 'IN_APP_QUEUED',
+            status: 'QUEUED',
+            delivery_guaranteed: false
+          }]
+        };
+      }
+    }
+  });
+  const done = await shell.openDeviceDiagnostic('ros-device-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Maintenance notice queued/i);
+  assert.equal(laterReads, 1);
+});
+
 test('Rosary device notice refuses a notice that was already sent', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -1357,6 +1357,7 @@ function publicRoute(pathname, method) {
       '/api/app/crisis-coordination/tasks/command': ['GET'],
       '/api/app/crisis-coordination/task': ['GET'],
       '/api/app/clergy-office/offices': ['GET', 'POST'],
+      '/api/app/clergy-office/offices/open': ['GET'],
       '/api/app/clergy-office/offices/command': ['GET'],
       '/api/app/clergy-office/offices/recorded': ['GET'],
       '/api/app/clergy-office/office': ['GET'],
@@ -5608,6 +5609,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     const requestId = url.searchParams.get('request_id') || '';
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/clergy-office/offices/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['ACTIVE', 'INACTIVE', 'ARCHIVED'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/clergy-office/offices/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

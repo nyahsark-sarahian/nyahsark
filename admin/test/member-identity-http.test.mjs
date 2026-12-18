@@ -19212,6 +19212,21 @@ test('recorded clergy office is read after the office POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await officeTotal(), 0);
+  assert.equal((await call(env, '/api/app/clergy-office/offices/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/offices/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/offices/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/offices/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/offices/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/offices/open?status=ACTIVE&status=INACTIVE', {token: login.payload.token})).response.status, 404);
+  const emptyOfficeOpen = await call(env, '/api/app/clergy-office/offices/open', {token: login.payload.token});
+  assert.equal(emptyOfficeOpen.response.status, 200);
+  assert.equal(emptyOfficeOpen.payload.items.length, 0);
+  assert.equal(emptyOfficeOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyOfficeOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyOfficeOpen.payload.faith_inferred, false);
+  assert.equal(emptyOfficeOpen.payload.live_email_sent, false);
+  assert.equal(emptyOfficeOpen.payload.payment_executed, false);
+  assert.equal(emptyOfficeOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/clergy-office/offices', {
     method: 'POST',
     token: login.payload.token,
@@ -19282,6 +19297,23 @@ test('recorded clergy office is read after the office POST', async () => {
   assert.equal(storedResult.name, 'Sandbox clergy office');
   assert.equal(storedResult.principal_subject, storedOffice.principal_subject);
   assert.equal(storedResult.status, 'ACTIVE');
+  const officeOpen = await call(env, '/api/app/clergy-office/offices/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(officeOpen.response.status, 200);
+  assert.equal(officeOpen.payload.items.length, 1);
+  assert.equal(officeOpen.payload.items.every((item) => item.status === 'ACTIVE' && item.faith_scope === 'CATHOLIC' && item.confession_content === false && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  assert.equal(JSON.stringify(officeOpen.payload).includes('Sandbox clergy office'), false);
+  assert.equal(JSON.stringify(officeOpen.payload).includes('sandbox-office'), false);
+  assert.equal(JSON.stringify(officeOpen.payload).includes('caa-off-'), false);
+  assert.equal(JSON.stringify(officeOpen.payload).includes(storedOffice.principal_subject), false);
+  assert.equal((await call(env, '/api/app/clergy-office/offices/open?status=INACTIVE', {token: login.payload.token})).payload.items.length, 0);
+  const existingOffices = await call(env, '/api/app/clergy-office/offices', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingOffices.payload).includes('Sandbox clergy office'), true);
+  assert.equal(officeOpen.payload.identity_verification.enabled, false);
+  assert.equal(officeOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(officeOpen.payload.faith_inferred, false);
+  assert.equal(officeOpen.payload.live_email_sent, false);
+  assert.equal(officeOpen.payload.payment_executed, false);
+  assert.equal(officeOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded vocation inquiry is read after the inquiry POST', async () => {

@@ -4034,6 +4034,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.notice && confirmation?.notice && confirmation.notice !== created.notice) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.notice != null && confirmation?.notice != null && confirmation.notice !== created.notice) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.policy_version && confirmation?.policy_version && confirmation.policy_version !== created.policy_version) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

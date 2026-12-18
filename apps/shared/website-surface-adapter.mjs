@@ -7981,6 +7981,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.verdict_published || payload.live_email) {
       throw new Error('Native app refused website fact-checker reviews.');
     }
+    if (payload.verdict_published === '') {
+      throw new Error('Native app refused website fact-checker reviews.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website fact-checker reviews.');
+    }
+    const factReviewItems = Array.isArray(payload.items) ? payload.items : [];
+    if (factReviewItems.some((item) => item?.verdict_published || item?.live_email)) {
+      throw new Error('Native app refused website fact-checker reviews.');
+    }
+    if (factReviewItems.some((item) => item?.verdict_published === '')) {
+      throw new Error('Native app refused website fact-checker reviews.');
+    }
+    if (factReviewItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website fact-checker reviews.');
+    }
     return {route: 'website-fact-reviews', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-members') {

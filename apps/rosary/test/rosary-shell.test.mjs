@@ -14745,6 +14745,81 @@ test('Rosary evangelization contacts keeps the overlay when the closed flags are
   assert.match(done.status, /Evangelization contacts stay on the website Worker/i);
 });
 
+function factReviewRow(overrides = {}, omit = []) {
+  const row = {
+    review_id: 'review-aaaaaaaa',
+    verdict_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function factReviewPayload(overrides = {}, omit = [], item = factReviewRow()) {
+  const row = {
+    items: item ? [item] : [],
+    verdict_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function factReviewCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFactReviews() { return payload; }
+    }
+  });
+  return shell.openFactReviews();
+}
+
+const factReviewFlags = [
+  ['verdict_published', 'verdict'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of factReviewFlags) {
+  test(`Rosary fact-checker reviews refuses an empty ${label} flag`, async () => {
+    const done = await factReviewCase(factReviewPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website fact-checker reviews/i);
+  });
+  test(`Rosary fact-checker reviews keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await factReviewCase(factReviewPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Fact-checker reviews stay on the website Worker/i);
+  });
+  test(`Rosary fact-checker reviews refuses an empty ${label} flag on a review row`, async () => {
+    const done = await factReviewCase(factReviewPayload({}, [], factReviewRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website fact-checker reviews/i);
+  });
+  test(`Rosary fact-checker reviews keeps the overlay when a review row ${label} flag is omitted`, async () => {
+    const done = await factReviewCase(factReviewPayload({}, [], factReviewRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Fact-checker reviews stay on the website Worker/i);
+  });
+}
+
+test('Rosary fact-checker reviews keeps the overlay when the closed flags are false', async () => {
+  const done = await factReviewCase(factReviewPayload({
+    verdict_published: false,
+    live_email: false
+  }, [], factReviewRow({
+    verdict_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Fact-checker reviews stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -7827,6 +7827,69 @@ for (const [key, label] of verifiedReviewFlags) {
   });
 }
 
+function charityComparisonRow(overrides = {}, omit = []) {
+  const row = {
+    comparison_id: 'compare-aaaaaaaa',
+    comparison_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function charityComparisonPayload(overrides = {}, omit = [], item = charityComparisonRow()) {
+  const row = {
+    items: item ? [item] : [],
+    comparison_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function charityComparisonCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCharityComparisons() { return payload; }
+    }
+  });
+  return shell.openCharityComparisons();
+}
+
+const charityComparisonFlags = [
+  ['comparison_published', 'comparison'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of charityComparisonFlags) {
+  test(`Rosary charity comparisons refuses an empty ${label} flag`, async () => {
+    const done = await charityComparisonCase(charityComparisonPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website charity comparisons/i);
+  });
+  test(`Rosary charity comparisons keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await charityComparisonCase(charityComparisonPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Charity comparisons stay on the website Worker/i);
+  });
+  test(`Rosary charity comparisons refuses an empty ${label} flag on a comparison row`, async () => {
+    const done = await charityComparisonCase(charityComparisonPayload({}, [], charityComparisonRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website charity comparisons/i);
+  });
+  test(`Rosary charity comparisons keeps the overlay when a comparison row ${label} flag is omitted`, async () => {
+    const done = await charityComparisonCase(charityComparisonPayload({}, [], charityComparisonRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Charity comparisons stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

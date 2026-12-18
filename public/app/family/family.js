@@ -1966,6 +1966,27 @@ document.getElementById('family-membership-recorded-read-form')?.addEventListene
   }
 });
 
+document.getElementById('family-space-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-space-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/spaces/open?membership_role=ADMIN');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.role === 'ADMIN' && item.status === 'ACTIVE' && item.invitation_only === true && item.faith_inferred === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false
+        ? 'Visible family spaces keep the family name hidden.'
+        : (payload?.error || 'Visible family spaces could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-space-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

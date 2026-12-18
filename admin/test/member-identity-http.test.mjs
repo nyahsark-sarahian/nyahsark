@@ -44354,6 +44354,16 @@ test('recorded family space is read after the space POST', async () => {
     }
   });
   assert.equal(changed.response.status, 200);
+  const spaceEmpty = await call(env, '/api/app/family/spaces/open?membership_role=ADMIN', {token: login.payload.token});
+  assert.equal(spaceEmpty.response.status, 200);
+  assert.deepEqual(spaceEmpty.payload.items, []);
+  assert.equal(spaceEmpty.payload.invitation_only, true);
+  const spaceBadRole = await call(env, '/api/app/family/spaces/open?membership_role=PAYMENT', {token: login.payload.token});
+  assert.equal(spaceBadRole.response.status, 400);
+  const spacePhoto = await call(env, '/api/app/family/spaces/open?photo=1', {token: login.payload.token});
+  assert.equal(spacePhoto.response.status, 400);
+  const spaceStorefront = await call(env, '/api/app/family/spaces/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(spaceStorefront.response.status, 404);
   const body = {request_id: 'fam-spc-http-01', display_name: 'Sandbox household'};
   const hebrew = await call(env, '/api/app/family/space', {
     method: 'POST',
@@ -44515,6 +44525,27 @@ test('recorded family space is read after the space POST', async () => {
   const householdsStill = await call(env, `/api/app/family/households?family_id=${spaceId.id}`, {token: login.payload.token});
   assert.equal(householdsStill.response.status, 200);
   assert.equal(JSON.stringify(householdsStill.payload).includes('Sandbox household'), true);
+  const spaceBuyer = await call(env, '/api/app/family/spaces/open?membership_role=ADMIN', {token: buyerLogin.payload.token});
+  assert.equal(spaceBuyer.response.status, 403);
+  const spaceMember = await call(env, '/api/app/family/spaces/open?membership_role=MEMBER', {token: login.payload.token});
+  assert.equal(spaceMember.response.status, 200);
+  assert.deepEqual(spaceMember.payload.items, []);
+  const spaceOpen = await call(env, '/api/app/family/spaces/open?membership_role=ADMIN', {token: login.payload.token});
+  assert.equal(spaceOpen.response.status, 200);
+  assert.equal(spaceOpen.payload.items.length, 1);
+  assert.equal(spaceOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(spaceOpen.payload.items[0].role, 'ADMIN');
+  assert.equal(spaceOpen.payload.items[0].invitation_only, true);
+  assert.equal(spaceOpen.payload.items[0].faith_inferred, false);
+  assert.equal(spaceOpen.payload.payment_executed, false);
+  assert.equal(spaceOpen.payload.live_email_sent, false);
+  assert.equal(spaceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const spaceText = JSON.stringify(spaceOpen.payload);
+  assert.equal(spaceText.includes('Sandbox household'), false);
+  assert.equal(spaceText.includes(spaceId.id), false);
+  const familyStill = await call(env, '/api/app/family', {token: login.payload.token});
+  assert.equal(familyStill.response.status, 200);
+  assert.equal(JSON.stringify(familyStill.payload).includes('Sandbox household'), true);
 });
 
 test('recorded cart retention mark is read after the expire POST', async () => {

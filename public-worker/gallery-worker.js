@@ -725,6 +725,7 @@ function publicRoute(pathname, method) {
       '/api/app/parish-assistance/request/cancel/command': ['GET'],
       '/api/app/parish-assistance/request/cancel/recorded': ['GET'],
       '/api/app/family': ['GET'],
+      '/api/app/family/spaces/open': ['GET'],
       '/api/app/family/invitations': ['GET', 'POST'],
       '/api/app/family/invitations/recorded': ['GET'],
       '/api/app/family/invitations/open': ['GET'],
@@ -10757,6 +10758,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (page != null) output.push(`page=${page}`);
     if (pageSize != null) output.push(`page_size=${pageSize}`);
     return `?${output.join('&')}`;
+  }
+  if (url.pathname === '/api/app/family/spaces/open') {
+    if (method !== 'GET') return null;
+    const role = params.get('membership_role');
+    if (params.getAll('membership_role').length > 1) return null;
+    if (role && !['ADMIN', 'MEMBER'].includes(role)) return null;
+    if ([...params.keys()].some((key) => key !== 'membership_role')) return null;
+    if (!role) return '';
+    return `?membership_role=${encodeURIComponent(role)}`;
   }
   if (url.pathname === '/api/app/family/invitations/open') {
     if (method !== 'GET') return null;

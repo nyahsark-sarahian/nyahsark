@@ -1509,6 +1509,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /support-message-command-read-form/);
   assert.match(artisan, /support-message-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
+  assert.match(artisan, /artifact-open-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/artifacts\/open/);
   assert.match(artisan, /agreement-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/agreements\/open/);
   assert.match(artisan, /agreement-recorded-read-form/);
@@ -2875,6 +2877,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     }),
     env
   )).status, 404);
+  const artisanArtifactOpen = await proxyPublicRequest(request('/api/app/artisan/artifacts/open?status=PENDING'), env);
+  assert.equal(artisanArtifactOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/artifacts/open');
+  assert.equal(new URL(observed.url).search, '?status=PENDING');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/artifacts/open?foo=1'), env)).status, 404);
   const artisanArtifactRecord = await proxyPublicRequest(
     request('/api/app/artisan/artifacts/recorded?request_id=arf-art-http01'),
     env

@@ -418,3 +418,30 @@ export async function listPublishedArtisanCatalogProducts(database, storefrontKe
     }))
   };
 }
+
+export async function listArtisanArtifacts(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan catalog bridge is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,submission_id,participant_id,title,rights_status,consent_status
+     FROM artisan_artifacts
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    catalog_published: false,
+    payment_executed: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      artifact_id: row.id,
+      submission_id: row.submission_id,
+      participant_id: row.participant_id,
+      title: row.title,
+      rights_status: row.rights_status,
+      consent_status: row.consent_status,
+      catalog_published: false,
+      payment_executed: false
+    }))
+  };
+}

@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Artisan artifact open list | Artisan artifact open list | LOCAL_TESTED |
 | MyWorks profile open list | MyWorks profile open list | LOCAL_TESTED |
 | Artisan agreement open list | Artisan agreement open list | LOCAL_TESTED |
 | Family relationship open list | Family relationship open list | LOCAL_TESTED |

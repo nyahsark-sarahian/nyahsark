@@ -1073,6 +1073,7 @@ import {listArtisanAgreements} from './artisan-earnings-service.js';
 import {listArtisanSubmissions} from './artisan-submission-service.js';
 import {reserveMtoCapacity, setMembershipStockPolicy, upsertMtoCapacitySlot, upsertMtoMaterialPool} from './storefront-stock-mto-service.js';
 import {advanceArtisanCatalogPublication, clearArtisanArtifactRights, createArtisanArtifact, createArtisanCatalogPublication} from './artisan-catalog-bridge-service.js';
+import {listArtisanArtifacts} from './artisan-catalog-bridge-service.js';
 import {
   exportCatholicStaffOrders,
   getCatholicStaffOrder,
@@ -1542,6 +1543,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/reviews/open',
   '/api/app/artisan/artifacts',
   '/api/app/artisan/artifacts/recorded',
+  '/api/app/artisan/artifacts/open',
   '/api/app/artisan/artifacts/publications',
   '/api/app/artisan/artifacts/publications/content-review',
   '/api/app/artisan/artifacts/publications/approve',
@@ -3016,6 +3018,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/reviews/open',
   '/api/app/artisan/artifacts',
   '/api/app/artisan/artifacts/recorded',
+  '/api/app/artisan/artifacts/open',
   '/api/app/artisan/artifacts/publications',
   '/api/app/artisan/artifacts/publications/content-review',
   '/api/app/artisan/artifacts/publications/approve',
@@ -25338,6 +25341,57 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/artifacts/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['PENDING', 'CLEARED', 'BLOCKED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listArtisanArtifacts(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.rights_status === status)
+      .map((item) => ({
+        rights_status: item.rights_status,
+        consent_status: item.consent_status,
+        catalog_published: false,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      catalog_published: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/artifacts/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

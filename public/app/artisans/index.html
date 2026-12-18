@@ -1320,6 +1320,20 @@
       <h2>Employment agreement command</h2>
       <p id="agreement-command-read-copy" data-surface-copy>No employment agreement command is open. Live payroll stays off.</p>
     </section>
+    <form id="artifact-open-read-form" class="panel">
+      <h2>List visible artifacts</h2>
+      <p>Owner only. Lists stored artisan artifacts. The title, the submission, and the person stay hidden. The catalog stays unpublished. Payments stay off.</p>
+      <label>Rights
+        <select name="status">
+          <option value="">Any stored rights status</option>
+          <option value="PENDING">Pending</option>
+          <option value="CLEARED">Cleared</option>
+          <option value="BLOCKED">Blocked</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List artifacts</button>
+      <p id="artifact-open-status" role="status"></p>
+    </form>
     <form id="agreement-open-read-form" class="panel">
       <h2>List visible agreements</h2>
       <p>Owner only. Lists stored artisan agreements. The label, the person, and the rate stay hidden. Payroll stays off. Payments stay off.</p>

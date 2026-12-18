@@ -8,6 +8,8 @@ import {createFamilyInvitation, createFamilySpace} from '../src/family-invitatio
 import {createFamilyPerson} from '../src/family-people-service.js';
 import {createFamilyRelationship} from '../src/family-people-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
+import {respondToArtisanAssignment} from '../src/artisan-assignment-service.js';
+import {createArtisanSubmission, reviewArtisanSubmission} from '../src/artisan-submission-service.js';
 import {createArtisanParticipantProfile} from '../src/artisan-participant-service.js';
 import {createArtisanAgreement} from '../src/artisan-earnings-service.js';
 import {createMyWorksProfile} from '../src/myworks-profile-service.js';
@@ -56285,4 +56287,100 @@ test('recorded MyWorks profile is listed after the profile', async () => {
   assert.equal((await call(env, '/api/app/myworks/profile/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/myworks/profile/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/myworks/profile/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded artisan artifact is listed after the artifact', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'artifact-buyer', role: 'BUYER', prefix: 'artifact-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const artifactTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM artisan_artifacts'
+  ).first())?.n || 0);
+  assert.equal(await artifactTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/artifacts/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.catalog_published, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/open', {token: buyer.token})).response.status, 403);
+  const person = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'artf-open-person1',
+    displayName: 'Artifact bench person',
+    communicationPreference: 'assisted'
+  }, actor);
+  const assignment = await createArtisanAssignment(env.DB, {
+    requestId: 'artf-open-assign1',
+    participantId: person.participant_id,
+    title: 'Artifact bench assignment'
+  }, actor);
+  await respondToArtisanAssignment(env.DB, {
+    requestId: 'artf-open-accept1',
+    assignmentId: assignment.assignment_id,
+    action: 'ACCEPT'
+  }, actor);
+  const received = await createArtisanSubmission(env.DB, {
+    requestId: 'artf-open-submit1',
+    assignmentId: assignment.assignment_id,
+    note: 'First catalog candidate'
+  }, actor);
+  await reviewArtisanSubmission(env.DB, {
+    requestId: 'artf-open-review1',
+    submissionId: received.submission_id,
+    decision: 'APPROVE',
+    feedback: 'Meets the local rubric',
+    rubricVersion: 'qc-rubric-v1'
+  }, actor);
+  const created = await createArtisanArtifact(env.DB, {
+    requestId: 'artf-open-http1',
+    submissionId: received.submission_id,
+    title: 'Visible practice panel'
+  }, actor);
+  assert.equal(created.rights_status, 'PENDING');
+  assert.equal(created.consent_status, 'NONE');
+  assert.equal(created.catalog_unassigned, true);
+  assert.equal(await artifactTotal(), 1);
+  const open = await call(env, '/api/app/artisan/artifacts/open?status=PENDING', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].rights_status, 'PENDING');
+  assert.equal(open.payload.items[0].consent_status, 'NONE');
+  assert.equal(open.payload.items[0].catalog_published, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.catalog_published, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.artifact_id), false);
+  assert.equal(hidden.includes(received.submission_id), false);
+  assert.equal(hidden.includes(person.participant_id), false);
+  assert.equal(hidden.includes('artisan-artf-'), false);
+  assert.equal(hidden.includes('artisan-sub-'), false);
+  assert.equal(hidden.includes('artisan-person-'), false);
+  assert.equal(hidden.includes('Visible practice panel'), false);
+  assert.equal(hidden.includes('First catalog candidate'), false);
+  const stored = await env.DB.prepare(
+    'SELECT submission_id, participant_id, title, rights_status, consent_status FROM artisan_artifacts WHERE id=?'
+  ).bind(created.artifact_id).first();
+  assert.equal(stored.submission_id, received.submission_id);
+  assert.equal(stored.participant_id, person.participant_id);
+  assert.equal(stored.title, 'Visible practice panel');
+  assert.equal(stored.rights_status, 'PENDING');
+  assert.equal(stored.consent_status, 'NONE');
+  const cleared = await call(env, '/api/app/artisan/artifacts/open?status=CLEARED', {token: ownerToken});
+  assert.equal(cleared.response.status, 200);
+  assert.equal(cleared.payload.items.length, 0);
+  const blocked = await call(env, '/api/app/artisan/artifacts/open?status=BLOCKED', {token: ownerToken});
+  assert.equal(blocked.response.status, 200);
+  assert.equal(blocked.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

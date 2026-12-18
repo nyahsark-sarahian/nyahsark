@@ -1146,6 +1146,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/myworks/profile',
   '/api/app/myworks/profile/command',
   '/api/app/myworks/profile/detail',
+  '/api/app/myworks/requests/open',
   '/api/app/myworks/requests',
   '/api/app/myworks/requests/command',
   '/api/app/myworks/request',
@@ -2657,6 +2658,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/profile/command',
   '/api/app/myworks/profile/detail',
   '/api/app/myworks/request',
+  '/api/app/myworks/requests/open',
   '/api/app/myworks/requests/command',
   '/api/app/myworks/request/cancel/command',
   '/api/app/myworks/intentions/open',
@@ -7392,6 +7394,61 @@ async function dispatchMember(request, env, url) {
       authorityNote: body.authority_note
     }, {subject: principal.subject});
     return publicJson(myWorksHumanRouting(result), result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/requests/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['SUBMITTED', 'CANCELLED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listMyWorksPastoralRequests(env.DB, principal.subject, {subject: principal.subject});
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        category: item.category,
+        status: item.status,
+        urgency: item.urgency,
+        for_self: item.for_self === true,
+        emergency_guidance_shown: item.emergency_guidance_shown === true,
+        immediate_availability_promised: false,
+        faith_scope: item.faith_scope,
+        dispatch: false,
+        routing: 'HUMAN',
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email_sent: false,
+        payment_executed: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      dispatch: false,
+      routing: 'HUMAN',
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/myworks/requests') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

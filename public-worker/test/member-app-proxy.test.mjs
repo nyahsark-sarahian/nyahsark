@@ -1098,6 +1098,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(offertoryDirectory, /id="saved-parish-command-read-form"/);
   assert.match(offertoryDirectory, /\/api\/app\/offertory\/saved-parishes\/command\?request_id=/);
   assert.match(assistance, /id="cancel-command-read-form"/);
+  assert.match(assistance, /id="pastoral-request-open-read-form"/);
+  assert.match(assistance, /\/api\/app\/myworks\/requests\/open/);
   assert.match(assistance, /id="request-command-read-form"/);
   assert.match(assistance, /\/api\/app\/myworks\/request\/cancel\/command\?request_id=/);
   assert.match(assistance, /\/api\/app\/myworks\/requests\/command\?request_id=/);
@@ -3765,6 +3767,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/request/cancel/command');
   assert.equal(new URL(observed.url).search, '?request_id=myworks-member-request-cancel-01');
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/request/cancel/command?request_id=myworks-member-request-cancel-01&foo=1'), env)).status, 404);
+  const pastoralOpen = await proxyPublicRequest(request('/api/app/myworks/requests/open?status=SUBMITTED'), env);
+  assert.equal(pastoralOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/requests/open');
+  assert.equal(new URL(observed.url).search, '?status=SUBMITTED');
+  assert.equal((await proxyPublicRequest(request('/api/app/myworks/requests/open?foo=1'), env)).status, 404);
   const pastoralRequestCommand = await proxyPublicRequest(request('/api/app/myworks/requests/command?request_id=myworks-member-request-create-01'), env);
   assert.equal(pastoralRequestCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/requests/command');

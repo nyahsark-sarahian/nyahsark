@@ -54676,3 +54676,80 @@ test('recorded verified church is listed after the church request', async () => 
   assert.equal(listed.response.status, 200);
   assert.equal(JSON.stringify(listed.payload).includes('Recorded parish church'), true);
 });
+
+test('recorded pastoral request is listed after the request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'pastoral-open-buyer', role: 'BUYER', prefix: 'pastoral-open'});
+  const requestTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM myworks_pastoral_requests'
+  ).first())?.n || 0);
+  assert.equal(await requestTotal(), 0);
+  const empty = await call(env, '/api/app/myworks/requests/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/requests/open', {token: buyer.token})).response.status, 403);
+  const created = await call(env, '/api/app/myworks/requests', {
+    method: 'POST',
+    token: ownerToken,
+    body: {
+      request_id: 'mreq-art-http1',
+      category: 'NONEMERGENCY_APPOINTMENT',
+      summary: 'Recorded pastoral visit',
+      for_self: true
+    }
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.status, 'SUBMITTED');
+  assert.equal(created.payload.urgency, 'ROUTINE');
+  assert.equal(await requestTotal(), 1);
+  assert.equal((await call(env, '/api/app/myworks/requests', {
+    method: 'POST',
+    token: buyer.token,
+    body: {
+      request_id: 'mreq-buyer-art1',
+      category: 'HOSPITAL_VISIT',
+      summary: 'Buyer pastoral visit',
+      for_self: true
+    }
+  })).response.status, 201);
+  const open = await call(env, '/api/app/myworks/requests/open?status=SUBMITTED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'SUBMITTED');
+  assert.equal(open.payload.items[0].category, 'NONEMERGENCY_APPOINTMENT');
+  assert.equal(open.payload.items[0].urgency, 'ROUTINE');
+  assert.equal(open.payload.items[0].for_self, true);
+  assert.equal(open.payload.items[0].emergency_guidance_shown, false);
+  assert.equal(open.payload.items[0].immediate_availability_promised, false);
+  assert.equal(open.payload.items[0].dispatch, false);
+  assert.equal(open.payload.items[0].routing, 'HUMAN');
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.payload.request_id), false);
+  assert.equal(hidden.includes('myworks-req-'), false);
+  assert.equal(hidden.includes('Recorded pastoral visit'), false);
+  assert.equal(hidden.includes('Buyer pastoral visit'), false);
+  assert.equal(hidden.includes('HOSPITAL_VISIT'), false);
+  assert.equal(hidden.includes('call 911'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const cancelled = await call(env, '/api/app/myworks/requests/open?status=CANCELLED', {token: ownerToken});
+  assert.equal(cancelled.response.status, 200);
+  assert.equal(cancelled.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/requests/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/requests/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/requests/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/requests/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/requests/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+  const listed = await call(env, '/api/app/myworks/requests', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(JSON.stringify(listed.payload).includes('Recorded pastoral visit'), true);
+});

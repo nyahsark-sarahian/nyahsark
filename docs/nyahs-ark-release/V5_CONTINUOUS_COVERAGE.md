@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Pastoral request open list | Pastoral request open list | LOCAL_TESTED |
 | Verified church open list | Verified church open list | LOCAL_TESTED |
 | Private prayer intention open list | Private prayer intention open list | LOCAL_TESTED |
 | Educational resource open list | Educational resource open list | LOCAL_TESTED |

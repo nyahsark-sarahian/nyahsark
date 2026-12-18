@@ -42,6 +42,19 @@
       <button class="button" type="submit">Read cancellation</button>
       <p id="cancel-command-status" role="status"></p>
     </form>
+    <form id="pastoral-request-open-read-form" class="panel">
+      <h2>List visible pastoral requests</h2>
+      <p>Owner only. Lists this account's stored requests. The summary, the requester, and the note stay hidden. Nothing is dispatched and no priest is promised. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="SUBMITTED">Submitted</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List pastoral requests</button>
+      <p id="pastoral-request-open-status" role="status"></p>
+    </form>
     <form id="request-command-read-form" class="panel">
       <h2>Read a recorded request</h2>
       <p>Owner only. Reads a Catholic request that was already recorded. The summary and the requester stay hidden. Nothing is dispatched and no priest is promised.</p>

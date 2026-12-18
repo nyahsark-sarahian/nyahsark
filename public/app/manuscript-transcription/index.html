@@ -96,6 +96,14 @@
       <label>Uncertainty <input name="uncertainty_note" type="text" required minlength="1" maxlength="400"></label>
       <button class="button" type="submit">Record transcription</button>
     </form>
+    <form id="manuscript-transcription-recorded-read-form" class="panel">
+      <h2>Read a stored transcription</h2>
+      <p>Owner only. Reads the stored draft. The text stays hidden. The draft is not human verified.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored transcription</button>
+    </form>
     <form id="transcription-command-read-form" class="panel">
       <label>Transcription request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

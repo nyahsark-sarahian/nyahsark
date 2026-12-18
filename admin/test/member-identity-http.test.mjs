@@ -762,6 +762,253 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded manuscript transcription is read after the transcription POST', async () => {
+  const {env} = await fixture();
+  const transcriptionTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM manuscript_transcriptions`
+  ).first())?.n || 0);
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mstr-boot-0001', handle: 'mstr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mstr-login-001', handle: 'mstr-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstr-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const missing = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstr-mis-00001',
+      page_id: 'mstr-missing1',
+      diplomatic_text: 'Sandbox diplomatic',
+      normalized_text: 'Sandbox normalized',
+      uncertainty_note: 'Sandbox uncertainty'
+    }
+  });
+  assert.equal(missing.response.status, 404);
+  assert.equal(await transcriptionTotal(), 0);
+  const verifiedClaim = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstr-ver-00001',
+      page_id: 'mstr-missing1',
+      diplomatic_text: 'Sandbox diplomatic',
+      normalized_text: 'Sandbox normalized',
+      uncertainty_note: 'Sandbox uncertainty',
+      machine_suggestion_only: false
+    }
+  });
+  assert.equal(verifiedClaim.response.status, 400);
+  assert.equal(await transcriptionTotal(), 0);
+  const hebrew = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstr-heb-00001',
+      page_id: 'mstr-missing1',
+      diplomatic_text: 'Sandbox diplomatic',
+      normalized_text: 'Sandbox normalized',
+      uncertainty_note: 'Sandbox uncertainty',
+      storefront_key: 'HEBREW_JEWISH'
+    }
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await transcriptionTotal(), 0);
+  const yiddish = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstr-yid-00001',
+      page_id: 'mstr-missing1',
+      diplomatic_text: 'Sandbox diplomatic',
+      normalized_text: 'Sandbox normalized',
+      uncertainty_note: 'Sandbox uncertainty',
+      storefront_key: 'yiddish'
+    }
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await transcriptionTotal(), 0);
+  const photo = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstr-photo-001',
+      page_id: 'mstr-missing1',
+      diplomatic_text: 'Sandbox diplomatic',
+      normalized_text: 'Sandbox normalized',
+      uncertainty_note: 'Sandbox uncertainty',
+      photo: 'shot.png'
+    }
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await transcriptionTotal(), 0);
+  const autonomous = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstr-aut-00001',
+      page_id: 'mstr-missing1',
+      diplomatic_text: 'Sandbox diplomatic',
+      normalized_text: 'Sandbox normalized',
+      uncertainty_note: 'Sandbox uncertainty',
+      autonomous: true
+    }
+  });
+  assert.equal(autonomous.response.status, 400);
+  assert.equal(await transcriptionTotal(), 0);
+  const work = await call(env, '/api/app/manuscript-transcription/works', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstr-wrk-00001',
+      public_slug: 'sandbox-transcription',
+      title: 'Sandbox title',
+      rights_label: 'Sandbox rights',
+      provenance_label: 'Sandbox provenance'
+    }
+  });
+  assert.equal(work.response.status, 201);
+  const page = await call(env, '/api/app/manuscript-transcription/pages', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mstr-pag-00001',
+      manuscript_id: work.payload.manuscript_id,
+      page_order: 1,
+      color_label: 'Sandbox color',
+      scale_label: 'Sandbox scale',
+      image_hash: 'b'.repeat(64)
+    }
+  });
+  assert.equal(page.response.status, 201);
+  const body = {
+    request_id: 'mstr-art-http1',
+    page_id: page.payload.page_id,
+    diplomatic_text: 'Sandbox diplomatic',
+    normalized_text: 'Sandbox normalized',
+    uncertainty_note: 'Sandbox uncertainty'
+  };
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mstr-buyer-001', handle: 'mstr-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mstr-blogin-001', handle: 'mstr-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mstr-bpw-00001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {...body, request_id: 'mstr-buyer-002', diplomatic_text: 'Buyer text stays hidden'}
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await transcriptionTotal(), 0);
+  const created = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.human_verified, false);
+  assert.equal(created.payload.machine_suggestion_only, true);
+  assert.equal(await transcriptionTotal(), 1);
+  const storedPage = await env.DB.prepare(
+    `SELECT status FROM manuscript_pages WHERE id=?`
+  ).bind(page.payload.page_id).first();
+  const storedDraft = await env.DB.prepare(
+    `SELECT status, machine_suggestion_only, human_verified FROM manuscript_transcriptions WHERE page_id=?`
+  ).bind(page.payload.page_id).first();
+  assert.equal(storedPage?.status, 'CAPTURED');
+  assert.equal(storedDraft?.status, 'DRAFT');
+  assert.equal(Number(storedDraft?.machine_suggestion_only), 1);
+  assert.equal(Number(storedDraft?.human_verified), 0);
+  const replay = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: login.payload.token,
+    body
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await transcriptionTotal(), 1);
+  const changedText = await call(env, '/api/app/manuscript-transcription/transcriptions', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {...body, diplomatic_text: 'Changed diplomatic'}
+  });
+  assert.equal(changedText.response.status, 409);
+  assert.equal(await transcriptionTotal(), 1);
+  const buyerRead = await call(env, '/api/app/manuscript-transcription/transcriptions/recorded?request_id=mstr-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/manuscript-transcription/transcriptions/recorded?request_id=mstr-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/manuscript-transcription/transcriptions/recorded?request_id=mstr-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/manuscript-transcription/transcriptions/recorded?request_id=mstr-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'DRAFT');
+  assert.equal(read.payload.machine_suggestion_only, true);
+  assert.equal(read.payload.human_verified, false);
+  assert.equal(read.payload.autonomous, false);
+  assert.equal(read.payload.public, false);
+  assert.equal(read.payload.file_uploaded, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('mss-tr-'), false);
+  assert.equal(hidden.includes('mss-pg-'), false);
+  assert.equal(hidden.includes('Sandbox diplomatic'), false);
+  assert.equal(hidden.includes('Sandbox normalized'), false);
+  assert.equal(hidden.includes('Sandbox uncertainty'), false);
+  assert.equal(hidden.includes('Sandbox title'), false);
+  assert.equal(hidden.includes('Sandbox provenance'), false);
+  const command = await call(env, '/api/app/manuscript-transcription/transcriptions/command?request_id=mstr-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'DRAFT');
+  assert.equal(command.payload.machine_suggestion_only, true);
+  assert.equal(command.payload.human_verified, false);
+  const commandText = JSON.stringify(command.payload);
+  assert.equal(commandText.includes('Sandbox diplomatic'), false);
+  assert.equal(commandText.includes('Sandbox normalized'), false);
+  assert.equal(commandText.includes('Sandbox uncertainty'), false);
+});
+
 test('recorded manuscript translation is read after the translation POST', async () => {
   const {env} = await fixture();
   const translationTotal = async () => Number((await env.DB.prepare(

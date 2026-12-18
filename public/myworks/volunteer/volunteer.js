@@ -1,5 +1,25 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('volunteer-review-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('volunteer-review-recorded-status');
+  button.disabled = true;
+  try {
+    const request = form.elements.request_id.value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/myworks/volunteer-reviews/recorded?request_id=${encodeURIComponent(request)}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Recorded review read. The person and the note stay hidden. Interest is not an assignment.'
+        : (payload?.error || 'The volunteer review could not be opened.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('volunteer-signup-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

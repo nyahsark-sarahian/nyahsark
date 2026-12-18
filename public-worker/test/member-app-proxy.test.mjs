@@ -974,6 +974,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   const volunteerPage = readFileSync(new URL('../../public/myworks/volunteer/index.html', import.meta.url), 'utf8')
     + readFileSync(new URL('../../public/myworks/volunteer/volunteer.js', import.meta.url), 'utf8');
   assert.match(volunteerPage, /id="volunteer-signup-command-read-form"/);
+  assert.match(volunteerPage, /id="volunteer-review-recorded-read-form"/);
+  assert.match(volunteerPage, /\/api\/app\/myworks\/volunteer-reviews\/recorded\?request_id=/);
   assert.match(volunteerPage, /id="volunteer-cancel-command-read-form"/);
   assert.match(volunteerPage, /\/api\/app\/myworks\/volunteer-signup\/cancel\/command\?request_id=/);
   assert.match(volunteerPage, /\/api\/app\/myworks\/volunteer-signups\/command\?request_id=/);
@@ -3387,6 +3389,13 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(volunteerSignupCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/myworks/volunteer-signups/command');
   assert.equal(new URL(observed.url).search, '?request_id=myworks-volunteer-create-0001');
+  const volunteerReviewRecord = await proxyPublicRequest(
+    request('/api/app/myworks/volunteer-reviews/recorded?request_id=mrev-http01'),
+    env
+  );
+  assert.equal(volunteerReviewRecord.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/myworks/volunteer-reviews/recorded');
+  assert.equal(new URL(observed.url).search, '?request_id=mrev-http01');
   assert.equal((await proxyPublicRequest(request('/api/app/myworks/volunteer-signups/command?request_id=myworks-volunteer-create-0001&foo=1'), env)).status, 404);
   const volunteerCancelCommand = await proxyPublicRequest(request('/api/app/myworks/volunteer-signup/cancel/command?request_id=myworks-volunteer-cancel-0001'), env);
   assert.equal(volunteerCancelCommand.status, 200);

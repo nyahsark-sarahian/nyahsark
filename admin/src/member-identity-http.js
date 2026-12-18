@@ -988,6 +988,7 @@ import {
 } from './rosary-prayer-service.js';
 import {listParishServiceCategories} from './parish-assistance-category-service.js';
 import {createParishAssistanceDelegation} from './parish-assistance-taxonomy-intake-service.js';
+import {reviewMyWorksVolunteerEligibility} from './myworks-volunteer-review-service.js';
 import {
   cancelParishAssistanceRequest,
   createParishAssistanceRequest,
@@ -1151,6 +1152,9 @@ const MEMBER_PATHS = new Set([
   '/api/app/myworks/opportunity',
   '/api/app/myworks/volunteer-signups',
   '/api/app/myworks/volunteer-signups/command',
+  '/api/app/myworks/volunteer-reviews',
+  '/api/app/myworks/volunteer-reviews/recorded',
+  '/api/app/myworks/volunteer-reviews/command',
   '/api/app/myworks/volunteer-signup/cancel/command',
   '/api/app/myworks/volunteer-signup',
   '/api/app/myworks/volunteer-signup/cancel',
@@ -2418,6 +2422,9 @@ const SEARCH_PATHS = new Set([
   '/api/app/myworks/opportunities',
   '/api/app/myworks/opportunity',
   '/api/app/myworks/volunteer-signups/command',
+  '/api/app/myworks/volunteer-reviews',
+  '/api/app/myworks/volunteer-reviews/recorded',
+  '/api/app/myworks/volunteer-reviews/command',
   '/api/app/myworks/volunteer-signup/cancel/command',
   '/api/app/myworks/volunteer-signup',
   '/api/app/parish-assistance/requests/command',
@@ -7342,6 +7349,125 @@ async function dispatchMember(request, env, url) {
       identity_verified: false,
       assignment_made: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/volunteer-reviews/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id');
+    if (url.searchParams.getAll('request_id').length !== 1 || !/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId || '')) {
+      throw new HttpError(404, 'Not found');
+    }
+    const row = await env.DB.prepare(
+      `SELECT r.decision
+       FROM myworks_volunteer_reviews r
+       JOIN myworks_volunteer_signups s ON s.id=r.signup_id AND s.status='REQUESTED'
+       JOIN myworks_volunteer_review_commands k ON k.request_id=? AND k.action='REVIEW_ELIGIBILITY'
+        AND json_extract(k.result_json,'$.review_id')=r.id
+        AND json_extract(k.result_json,'$.signup_id')=r.signup_id
+        AND json_extract(k.result_json,'$.opportunity_id')=r.opportunity_id
+        AND json_extract(k.result_json,'$.volunteer_subject')=s.volunteer_subject
+        AND json_extract(k.result_json,'$.decision')=r.decision
+        AND json_extract(k.result_json,'$.note')=r.note
+        AND json_extract(k.result_json,'$.content_hash')=r.content_hash
+        AND json_extract(k.result_json,'$.assignment')=0
+        AND json_extract(k.result_json,'$.ai_eligibility_determination')=0
+        AND r.ai_eligibility_determination=0
+       WHERE r.decision='INTEREST_ONLY'`
+    ).bind(requestId).first();
+    if (!row) throw new HttpError(404, 'Volunteer review not found');
+    return publicJson({
+      decision: 'INTEREST_ONLY',
+      assignment: false,
+      ai_eligibility_determination: false,
+      payment_executed: false,
+      live_email_sent: false,
+      catalog_published: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/myworks/volunteer-reviews/command') {
+    const requestId = url.searchParams.get('request_id');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    if (!requestId || url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const prior = await env.DB.prepare(
+      `SELECT action, result_json FROM myworks_volunteer_review_commands WHERE request_id=? AND action='REVIEW_ELIGIBILITY'`
+    ).bind(requestId).first();
+    let saved = null;
+    try { saved = prior?.result_json ? JSON.parse(prior.result_json) : null; } catch { saved = null; }
+    if (
+      !saved
+      || prior?.action !== 'REVIEW_ELIGIBILITY'
+      || saved.decision !== 'INTEREST_ONLY'
+      || saved.assignment !== false
+      || saved.ai_eligibility_determination !== false
+      || typeof saved.note !== 'string'
+      || saved.note.length < 1
+    ) {
+      throw new HttpError(404, 'Volunteer review command not found');
+    }
+    return publicJson({
+      found: true,
+      decision: 'INTEREST_ONLY',
+      assignment: false,
+      ai_eligibility_determination: false,
+      payment_executed: false,
+      live_email_sent: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'POST' && url.pathname === '/api/app/myworks/volunteer-reviews') {
+    if (url.search) throw new HttpError(404, 'Not found');
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    const body = await readJson(request, 8 * 1024);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'Volunteer review body must be a JSON object');
+    const allowed = new Set(['request_id', 'signup_id', 'decision', 'note', 'ai_eligibility_determination']);
+    if (Object.keys(body).some((key) => !allowed.has(key))) throw new HttpError(400, 'Volunteer review field is not allowed');
+    if (!Object.hasOwn(body, 'request_id') || !Object.hasOwn(body, 'signup_id') || !Object.hasOwn(body, 'decision')) {
+      throw new HttpError(400, 'Volunteer review field is not allowed');
+    }
+    const result = await reviewMyWorksVolunteerEligibility(env.DB, {
+      requestId: body.request_id,
+      signupId: body.signup_id,
+      decision: body.decision,
+      note: body.note,
+      aiEligibilityDetermination: body.ai_eligibility_determination
+    }, {
+      subject: principal.subject,
+      ownerSubject: principal.roles.includes('OWNER_SUPERADMIN') ? principal.subject : 'not-owner'
+    });
+    return publicJson({
+      review_id: result.review_id,
+      decision: result.decision,
+      assignment: false,
+      ai_eligibility_determination: false,
+      idempotent: result.idempotent === true
+    }, result.idempotent ? 200 : 201, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'POST' && url.pathname === '/api/app/myworks/volunteer-signups') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

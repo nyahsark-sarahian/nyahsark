@@ -9,6 +9,8 @@ import {createVaultProject} from '../src/vault-project-service.js';
 import {createVaultDocument} from '../src/vault-document-service.js';
 import {assertArchiveOwnership, registerArchiveRightsWork} from '../src/religious-archive-rights-service.js';
 import {registerRosaryOrganization} from '../src/rosary-organization-role-service.js';
+import {createMyWorksMercyOpportunity} from '../src/myworks-mercy-opportunity-service.js';
+import {publishMyWorksOpportunityPublic} from '../src/myworks-opportunity-public-service.js';
 
 const migrationNames = readdirSync(new URL('../migrations/', import.meta.url))
   .filter((name) => /^\d{4}_.+\.sql$/.test(name)).sort();
@@ -973,6 +975,235 @@ test('recorded parish assistance request is read after the request POST', async 
     `SELECT status FROM parish_service_categories WHERE id=?`
   ).bind(category.category_id).first();
   assert.equal(categoryRow?.status, 'ACTIVE');
+});
+
+test('recorded volunteer review is read after the review POST', async () => {
+  const {env} = await fixture();
+  const reviewTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM myworks_volunteer_reviews`
+  ).first())?.n || 0);
+  const reviewBody = (requestId, signupId, extra = {}) => ({
+    request_id: requestId,
+    signup_id: signupId,
+    decision: 'INTEREST_ONLY',
+    note: 'Sandbox review note',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'mrev-boot-001', handle: 'mrev-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mrev-login-01', handle: 'mrev-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'mrev-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const ownerSubject = (await env.DB.prepare(
+    `SELECT account_subject FROM member_accounts WHERE handle=?`
+  ).bind('mrev-owner').first())?.account_subject;
+  const opportunity = await createMyWorksMercyOpportunity(env.DB, {
+    requestId: 'mrev-opp-0001',
+    publicSlug: 'mrev-sandbox',
+    workCategory: 'CORPORAL',
+    title: 'Sandbox opportunity',
+    summary: 'Sandbox summary',
+    capacity: 4
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(opportunity.status, 'OPEN');
+  const published = await publishMyWorksOpportunityPublic(env.DB, {
+    requestId: 'mrev-pub-0001',
+    opportunityId: opportunity.opportunity_id
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(published.status, 'PUBLISHED');
+  const signup = await call(env, '/api/app/myworks/volunteer-signups', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mrev-sup-0001', opportunity_id: opportunity.opportunity_id}
+  });
+  assert.equal(signup.response.status, 201);
+  const signupId = signup.payload.signup_id;
+  const query = await call(env, '/api/app/myworks/volunteer-reviews?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('mrev-qry-0001', signupId)
+  });
+  assert.equal(query.response.status, 404);
+  assert.equal(await reviewTotal(), 0);
+  const shortRequest = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('short', signupId)
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await reviewTotal(), 0);
+  const badDecision = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('mrev-dec-0001', signupId, {decision: 'PAYMENT'})
+  });
+  assert.equal(badDecision.response.status, 400);
+  assert.equal(await reviewTotal(), 0);
+  const aiDecision = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('mrev-ai-00001', signupId, {ai_eligibility_determination: true})
+  });
+  assert.equal(aiDecision.response.status, 400);
+  assert.equal(await reviewTotal(), 0);
+  const missingSignup = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('mrev-mis-0001', 'mrev-missing1')
+  });
+  assert.equal(missingSignup.response.status, 404);
+  assert.equal(await reviewTotal(), 0);
+  const photo = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('mrev-pic-0001', signupId, {photo: 'pic'})
+  });
+  assert.equal(photo.response.status, 400);
+  assert.equal(await reviewTotal(), 0);
+  const storefront = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('mrev-str-0001', signupId, {storefront: 'HEBREW_JEWISH'})
+  });
+  assert.equal(storefront.response.status, 400);
+  assert.equal(await reviewTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'mrev-buyer-01', handle: 'mrev-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'mrev-blogin01', handle: 'mrev-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'mrev-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: reviewBody('mrev-buyer-02', signupId)
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await reviewTotal(), 0);
+  const created = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('mrev-rev-0001', signupId)
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.decision, 'INTEREST_ONLY');
+  assert.equal(created.payload.assignment, false);
+  assert.equal(created.payload.ai_eligibility_determination, false);
+  assert.equal(await reviewTotal(), 1);
+  const replay = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('mrev-rev-0001', signupId)
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await reviewTotal(), 1);
+  const changedNote = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('mrev-rev-0001', signupId, {note: 'Changed review note'})
+  });
+  assert.equal(changedNote.response.status, 200);
+  assert.equal(await reviewTotal(), 1);
+  const changedDecision = await call(env, '/api/app/myworks/volunteer-reviews', {
+    method: 'POST',
+    token: login.payload.token,
+    body: reviewBody('mrev-rev-0001', signupId, {decision: 'ELIGIBLE'})
+  });
+  assert.equal(changedDecision.response.status, 409);
+  assert.equal(await reviewTotal(), 1);
+  const buyerRead = await call(env, '/api/app/myworks/volunteer-reviews/recorded?request_id=mrev-rev-0001', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/myworks/volunteer-reviews/recorded?request_id=mrev-absent', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/myworks/volunteer-reviews/recorded?request_id=mrev-rev-0001&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const signupRead = await call(env, '/api/app/myworks/volunteer-signups/command?request_id=mrev-rev-0001', {
+    token: login.payload.token
+  });
+  assert.equal(signupRead.response.status, 404);
+  const read = await call(env, '/api/app/myworks/volunteer-reviews/recorded?request_id=mrev-rev-0001', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.decision, 'INTEREST_ONLY');
+  assert.equal(read.payload.assignment, false);
+  assert.equal(read.payload.ai_eligibility_determination, false);
+  assert.equal(read.payload.payment_executed, false);
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('myworks-rev-'), false);
+  assert.equal(hidden.includes('Sandbox review note'), false);
+  assert.equal(hidden.includes('mrev-sandbox'), false);
+  const command = await call(env, '/api/app/myworks/volunteer-reviews/command?request_id=mrev-rev-0001', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.decision, 'INTEREST_ONLY');
+  assert.equal(command.payload.assignment, false);
+  assert.equal(command.payload.ai_eligibility_determination, false);
+  const stored = await env.DB.prepare(
+    `SELECT action, result_json FROM myworks_volunteer_review_commands WHERE request_id=?`
+  ).bind('mrev-rev-0001').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(stored.action, 'REVIEW_ELIGIBILITY');
+  assert.equal(storedResult.decision, 'INTEREST_ONLY');
+  assert.equal(storedResult.note, 'Sandbox review note');
+  assert.equal(storedResult.assignment, false);
+  assert.equal(storedResult.ai_eligibility_determination, false);
+  assert.equal(storedResult.signup_id, signupId);
+  const storedReview = await env.DB.prepare(
+    `SELECT decision, note, ai_eligibility_determination, signup_id FROM myworks_volunteer_reviews WHERE id=?`
+  ).bind(created.payload.review_id).first();
+  assert.equal(storedReview?.decision, 'INTEREST_ONLY');
+  assert.equal(storedReview?.note, 'Sandbox review note');
+  assert.equal(Number(storedReview?.ai_eligibility_determination), 0);
+  assert.equal(storedReview?.signup_id, signupId);
+  const storedSignup = await env.DB.prepare(
+    `SELECT status FROM myworks_volunteer_signups WHERE id=?`
+  ).bind(signupId).first();
+  assert.equal(storedSignup?.status, 'REQUESTED');
+  const storedOpportunity = await env.DB.prepare(
+    `SELECT status, signup_count FROM myworks_mercy_opportunities WHERE id=?`
+  ).bind(opportunity.opportunity_id).first();
+  assert.equal(storedOpportunity?.status, 'OPEN');
+  assert.equal(Number(storedOpportunity?.signup_count), 1);
 });
 
 test('recorded assistance delegation is read after the delegation POST', async () => {

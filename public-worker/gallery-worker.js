@@ -842,6 +842,9 @@ function publicRoute(pathname, method) {
       '/api/app/myworks/opportunities': ['GET'],
       '/api/app/myworks/opportunity': ['GET'],
       '/api/app/myworks/volunteer-signups': ['GET', 'POST'],
+      '/api/app/myworks/volunteer-reviews': ['POST'],
+      '/api/app/myworks/volunteer-reviews/recorded': ['GET'],
+      '/api/app/myworks/volunteer-reviews/command': ['GET'],
       '/api/app/myworks/volunteer-signups/command': ['GET'],
       '/api/app/myworks/volunteer-signup': ['GET'],
       '/api/app/myworks/volunteer-signup/cancel': ['POST'],
@@ -2491,6 +2494,11 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
     return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
   }
+  if (pathname === '/api/app/myworks/volunteer-reviews/recorded' || pathname === '/api/app/myworks/volunteer-reviews/command') {
+    const values = singleValues(new Set(['request_id']));
+    const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
+    return requestId ? `?request_id=${encodeURIComponent(requestId)}` : null;
+  }
   if (pathname === '/api/app/myworks/volunteer-signups/command') {
     const values = singleValues(new Set(['request_id']));
     const requestId = values?.size === 1 ? identifier(values.get('request_id')) : null;
@@ -2511,6 +2519,7 @@ function sanitizedMyWorksMemberSearch(pathname, params) {
     || pathname === '/api/app/myworks/intentions'
     || pathname === '/api/app/myworks/resources'
     || pathname === '/api/app/myworks/volunteer-signups'
+    || pathname === '/api/app/myworks/volunteer-reviews'
     || pathname === '/api/app/myworks/volunteer-signup/cancel') {
     return entries.length === 0 ? '' : null;
   }

@@ -78,6 +78,20 @@
       <button type="submit" class="button light">Read recorded support message</button>
       <p id="support-message-command-status" class="availability" aria-live="polite"></p>
     </form>
+    <form id="pastoral-resource-event-open-read-form" class="catalog-filters" dir="ltr">
+      <h2>List visible pastoral resource events</h2>
+      <p>Owner only. Lists stored create events for this account. The title and summary stay hidden. The resource stays a draft. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="CREATE">Create</option>
+          <option value="PUBLISH">Publish</option>
+          <option value="WITHDRAW">Withdraw</option>
+        </select>
+      </label>
+      <button type="submit" class="button light">List pastoral resource events</button>
+      <p id="pastoral-resource-event-open-status" class="availability" aria-live="polite"></p>
+    </form>
     <form id="pastoral-resource-open-read-form" class="catalog-filters" dir="ltr">
       <h2>List visible pastoral resources</h2>
       <p>Owner only. Lists stored draft resources. The title, slug, and summary stay hidden. The resource stays a draft. Payments stay off.</p>

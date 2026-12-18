@@ -62815,6 +62815,75 @@ test('owner pastoral resource open list strips the draft and stays unpublished',
   assert.equal((await call(env, '/api/app/offertory/pastoral-resources/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });
 
+test('owner pastoral resource event open list stays on the account and strips the draft', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 're-buyer', role: 'BUYER', prefix: 're-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const hash = 'cd'.repeat(32);
+  const storedTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_pastoral_resource_events WHERE entity_type=?'
+  ).bind('RESOURCE').first())?.n || 0);
+  assert.equal(await storedTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/pastoral-resource-events/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-resource-events/open', {token: buyer.token})).response.status, 403);
+  const created = await createPastoralResource(env.DB, {
+    requestId: 'pastoral-evt-open1',
+    category: 'FUNERAL_MEMORIAL',
+    publicSlug: 'chapel-event-leaf',
+    title: 'Chapel event leaf',
+    summary: 'Private event summary',
+    body: 'Private event body'
+  }, actor);
+  assert.equal(created.status, 'DRAFT');
+  assert.equal(await storedTotal(), 1);
+  const listed = await call(env, '/api/app/offertory/pastoral-resource-events/open?status=CREATE', {token: ownerToken});
+  assert.equal(listed.response.status, 200);
+  assert.equal(listed.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(listed.payload.items.length, 1);
+  assert.equal(listed.payload.items[0].status, 'CREATE');
+  assert.equal(listed.payload.identity_verification.status, 'DISABLED');
+  const serialized = JSON.stringify(listed.payload);
+  assert.equal(serialized.includes('Chapel event leaf'), false);
+  assert.equal(serialized.includes('chapel-event-leaf'), false);
+  assert.equal(serialized.includes('Private event summary'), false);
+  assert.equal(serialized.includes('Private event body'), false);
+  const event = await env.DB.prepare(
+    'SELECT action,actor_subject FROM offertory_pastoral_resource_events WHERE entity_id=?'
+  ).bind(created.resource_id).first();
+  assert.equal(event.action, 'CREATE');
+  assert.equal(event.actor_subject, ownerSubject);
+  const resource = await env.DB.prepare(
+    'SELECT status,legal_advice,product_sale FROM offertory_pastoral_resources WHERE id=?'
+  ).bind(created.resource_id).first();
+  assert.equal(resource.status, 'DRAFT');
+  assert.equal(Number(resource.legal_advice), 0);
+  assert.equal(Number(resource.product_sale), 0);
+  await env.DB.prepare(
+    `INSERT INTO offertory_pastoral_resources(
+      id,category,public_slug,title,summary,body,status,version,legal_advice,product_sale,faith_scope,content_hash
+    ) VALUES('opr-other-resource-0001','FUNERAL_MEMORIAL','other-resource-leaf','Other resource leaf','Other summary','Other body','DRAFT',1,0,0,'CATHOLIC',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO offertory_pastoral_resource_events(
+      id,entity_type,entity_id,version,action,actor_subject,request_id,request_hash,result_json
+    ) VALUES('opre-other-event-00001','RESOURCE','opr-other-resource-0001',1,'CREATE','other-pre-1','opre-other-req-0001',?,'{}')`
+  ).bind(hash).run();
+  assert.equal(await storedTotal(), 2);
+  const owned = await call(env, '/api/app/offertory/pastoral-resource-events/open', {token: ownerToken});
+  assert.equal(owned.payload.items.length, 1);
+  assert.equal(JSON.stringify(owned.payload).includes('Other resource leaf'), false);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-resource-events/open?status=PUBLISH', {token: ownerToken})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-resource-events/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-resource-events/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-resource-events/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-resource-events/open?status=CREATE&status=PUBLISH', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/pastoral-resource-events/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
+});
+
 test('owner parish appointment open list stays on the account and strips the time', async () => {
   const {env} = await fixture();
   const ownerToken = await readyOwner(env);

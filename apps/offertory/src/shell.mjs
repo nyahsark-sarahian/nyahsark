@@ -648,6 +648,9 @@ export function createOffertoryShell({client, session} = {}) {
     if (expected.paymentMethodAttached != null && listedPlan?.payment_method_attached != null && listedPlan.payment_method_attached !== expected.paymentMethodAttached) {
       throw new Error('Offertory app refused a charged or emailed response');
     }
+    if (expected.cadenceExact != null && listedPlan?.cadence != null && listedPlan.cadence !== expected.cadenceExact) {
+      throw new Error('Offertory app refused a charged or emailed response');
+    }
     if (keepId) {
       selectedPlan = rejectPlanStatus(await client.getRecurringPlan(keepId), expectedStatus);
       if (selectedPlan?.plan_id && selectedPlan.plan_id !== keepId) {
@@ -2526,7 +2529,8 @@ export function createOffertoryShell({client, session} = {}) {
           charged: paused.charged,
           paymentAttempted: paused.payment_attempted,
           scheduledChargeEnabled: paused.scheduled_charge_enabled,
-          paymentMethodAttached: paused.payment_method_attached
+          paymentMethodAttached: paused.payment_method_attached,
+          cadenceExact: paused.cadence
         });
       });
     },

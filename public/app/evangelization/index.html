@@ -153,6 +153,14 @@
       <label>Consented summary <textarea name="consented_summary" required minlength="1" maxlength="400"></textarea></label>
       <button class="button" type="submit">Submit referral</button>
     </form>
+    <form id="evangelization-referral-recorded-read-form" class="panel">
+      <h2>Read a stored assistance referral</h2>
+      <p>Owner only. Reads the stored queued referral. The summary stays hidden. Emergency services are not dispatched. Giving and purchases stay off.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored assistance referral</button>
+    </form>
     <form id="referral-command-read-form" class="panel">
       <label>Referral request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

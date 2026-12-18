@@ -330,6 +330,27 @@ document.getElementById('contact-form')?.addEventListener('submit', async (event
   'contact_id');
 });
 
+document.getElementById('evangelization-referral-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/evangelization/referrals/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('referral-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored assistance referral read. The summary stays hidden. Emergency services are not dispatched. Giving and purchases stay off.'
+        : (payload?.error || 'The stored assistance referral could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('referral-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

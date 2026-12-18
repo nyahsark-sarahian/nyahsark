@@ -2207,6 +2207,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.last_payment_status && recordedMonthly?.last_payment_status && recordedMonthly.last_payment_status !== created.last_payment_status) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.last_payment_status != null && recordedMonthly?.last_payment_status != null && recordedMonthly.last_payment_status !== created.last_payment_status) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.content_hash && recordedMonthly?.content_hash && recordedMonthly.content_hash !== created.content_hash) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

@@ -451,6 +451,9 @@ function rejectPastoralClosed(row, expected = {}) {
   if (expected.forSelf === true && row?.for_self === false) {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }
+  if (expected.forSelf === true && row?.for_self === '') {
+    throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
+  }
   if (expected.forSelf === false && row?.for_self) {
     throw new Error('Offertory app refused a pastoral payment or dispatch promise.');
   }

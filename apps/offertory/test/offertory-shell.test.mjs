@@ -107021,3 +107021,54 @@ test('Offertory fund keeps the quote when the fund stays allocatable', async () 
   assert.match(done.status, /Uncharged quote/i);
   assert.equal(quotes, 1);
 });
+
+function pastoralSelfRow(extra) {
+  return Object.assign({
+    category: 'PRIEST_ASSISTANCE',
+    status: 'SUBMITTED',
+    for_self: true,
+    faith_scope: 'CATHOLIC',
+    urgency: 'ROUTINE',
+    emergency_guidance_shown: false,
+    routing: 'HUMAN',
+    dispatch: false,
+    live_email: false,
+    charged: false
+  }, extra);
+}
+
+async function pastoralSelfCase(extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createPastoralRequest() { return pastoralSelfRow(extra); },
+      async listPastoralRequests() {
+        return {items: [], routing: 'HUMAN', dispatch: false, live_email: false, charged: false};
+      },
+      async getPastoralRequest() { return pastoralSelfRow({request_id: 'pastoral-aaaaaaaa'}); }
+    }
+  });
+  shell.setPastoralNotes('A household visit.');
+  return shell.submitPastoral();
+}
+
+test('Offertory pastoral save refuses an empty self flag', async () => {
+  const done = await pastoralSelfCase({for_self: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'pastoral-request');
+  assert.match(done.error, /pastoral payment or dispatch/i);
+});
+
+test('Offertory pastoral save keeps the request when the self flag is omitted', async () => {
+  const done = await pastoralSelfCase({for_self: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /human routing/i);
+});
+
+test('Offertory pastoral save keeps the request when it stays for self', async () => {
+  const done = await pastoralSelfCase({});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Not dispatched/i);
+});

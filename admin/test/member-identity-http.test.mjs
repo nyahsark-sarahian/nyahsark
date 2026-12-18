@@ -50117,6 +50117,26 @@ test('recorded family reunion expense is read after the expense POST', async () 
   });
   assert.equal(missing.response.status, 404);
   assert.equal(await expenseTotal(), 0);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/open?status=RECORDED&status=DISTRIBUTED', {token: login.payload.token})).response.status, 404);
+  const emptyExpenseOpen = await call(env, '/api/app/family/reunions/expenses/open', {token: login.payload.token});
+  assert.equal(emptyExpenseOpen.response.status, 200);
+  assert.equal(emptyExpenseOpen.payload.items.length, 0);
+  assert.equal(await expenseTotal(), 0);
+  assert.equal(emptyExpenseOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyExpenseOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyExpenseOpen.payload.faith_inferred, false);
+  assert.equal(emptyExpenseOpen.payload.live_email_sent, false);
+  assert.equal(emptyExpenseOpen.payload.payment_executed, false);
+  assert.equal(emptyExpenseOpen.payload.charged, false);
+  assert.equal(emptyExpenseOpen.payload.payment_moved, false);
+  assert.equal(emptyExpenseOpen.payload.live_payment, false);
+  assert.equal(emptyExpenseOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/family/reunions/expenses', {
     method: 'POST',
     token: login.payload.token,
@@ -50172,6 +50192,7 @@ test('recorded family reunion expense is read after the expense POST', async () 
   });
   assert.equal(buyerPost.response.status, 404);
   assert.equal(await expenseTotal(), 1);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/family/reunions/expenses/recorded?request_id=exp-reu-http01', {
     token: buyerLogin.payload.token
   });
@@ -50222,6 +50243,47 @@ test('recorded family reunion expense is read after the expense POST', async () 
   assert.equal(commandStill.payload.currency_code, 'USD');
   assert.equal(commandStill.payload.charged, false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.label), false);
+  const expenseOpen = await call(env, '/api/app/family/reunions/expenses/open?status=RECORDED', {token: login.payload.token});
+  assert.equal(expenseOpen.response.status, 200);
+  assert.equal(expenseOpen.payload.items.length, 1);
+  assert.equal(expenseOpen.payload.items[0].status, 'RECORDED');
+  assert.equal(expenseOpen.payload.items[0].currency_code, 'USD');
+  assert.equal(expenseOpen.payload.items[0].charged, false);
+  assert.equal(expenseOpen.payload.items[0].payment_moved, false);
+  assert.equal(expenseOpen.payload.items[0].live_payment, false);
+  assert.equal(expenseOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(expenseOpen.payload.items[0].public, false);
+  assert.equal(expenseOpen.payload.items[0].file_uploaded, false);
+  assert.equal(expenseOpen.payload.items[0].faith_inferred, false);
+  assert.equal(expenseOpen.payload.items[0].teaching_authority, false);
+  assert.equal(expenseOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(expenseOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(expenseOpen.payload.items[0].kyc_live, false);
+  assert.equal(expenseOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(expenseOpen.payload.items[0].live_email, false);
+  const expenseOpenText = JSON.stringify(expenseOpen.payload);
+  assert.equal(expenseOpenText.includes('amount_cents'), false);
+  assert.equal(expenseOpenText.includes('100'), false);
+  assert.equal(expenseOpenText.includes(stored.label), false);
+  assert.equal(expenseOpenText.includes('Sandbox household'), false);
+  assert.equal(expenseOpenText.includes('Sandbox reunion'), false);
+  assert.equal(expenseOpenText.includes('fam-exp-'), false);
+  assert.equal(expenseOpenText.includes('fam-reu-'), false);
+  assert.equal(expenseOpenText.includes('family-'), false);
+  assert.equal(expenseOpenText.includes('HEBREW_JEWISH'), false);
+  assert.equal((await call(env, '/api/app/family/reunions/expenses/open?status=DISTRIBUTED', {token: login.payload.token})).payload.items.length, 0);
+  const existingExpenses = await call(env, `/api/app/family/reunions/expenses?reunion_id=${encodeURIComponent(reunionId)}`, {token: login.payload.token});
+  assert.equal(JSON.stringify(existingExpenses.payload).includes(stored.label), true);
+  assert.equal(JSON.stringify(existingExpenses.payload).includes('100'), true);
+  assert.equal(expenseOpen.payload.identity_verification.enabled, false);
+  assert.equal(expenseOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(expenseOpen.payload.faith_inferred, false);
+  assert.equal(expenseOpen.payload.live_email_sent, false);
+  assert.equal(expenseOpen.payload.payment_executed, false);
+  assert.equal(expenseOpen.payload.charged, false);
+  assert.equal(expenseOpen.payload.payment_moved, false);
+  assert.equal(expenseOpen.payload.live_payment, false);
+  assert.equal(expenseOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded family reunion RSVP is read after the RSVP POST', async () => {

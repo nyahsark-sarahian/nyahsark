@@ -881,6 +881,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /family-reunion-vote-read-form/);
   assert.match(family, /family-reunion-rsvp-recorded-read-form/);
   assert.match(family, /family-reunion-rsvp-read-form/);
+  assert.match(family, /family-reunion-expense-open-read-form/);
   assert.match(family, /family-reunion-expense-recorded-read-form/);
   assert.match(family, /family-reunion-expense-read-form/);
   assert.match(family, /family-reunion-share-recorded-read-form/);
@@ -12114,6 +12115,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const expenseOpen = await proxyPublicRequest(request('/api/app/family/reunions/expenses/open?status=RECORDED'), env);
+  assert.equal(expenseOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/reunions/expenses/open');
+  assert.equal(new URL(observed.url).search, '?status=RECORDED');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/reunions/expenses/open?status=RECORDED&foo=1'), env)).status, 404);
   const expenses = await proxyPublicRequest(
     request('/api/app/family/reunions/expenses?reunion_id=fam-reu-reunion-0000000001'),
     env

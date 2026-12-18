@@ -3002,6 +3002,27 @@ reunionRsvpForm?.addEventListener('submit', async (event) => {
   }
 });
 
+document.getElementById('family-reunion-expense-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('family-reunion-expense-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/family/reunions/expenses/open?status=RECORDED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => (item?.status === 'RECORDED' || item?.status === 'DISTRIBUTED' || item?.status === 'CANCELLED') && /^[A-Z]{3}$/.test(item?.currency_code || '') && item?.charged === false && item?.payment_moved === false && item?.live_payment === false && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.file_uploaded === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.charged === false && payload.identity_verification?.enabled === false
+        ? 'Visible expenses keep the amount hidden.'
+        : (payload?.error || 'Visible expenses could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('family-reunion-expense-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

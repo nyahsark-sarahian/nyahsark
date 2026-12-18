@@ -807,6 +807,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/reunions/rsvp': ['GET', 'POST'],
       '/api/app/family/reunions/rsvp/recorded': ['GET'],
       '/api/app/family/reunions/expenses': ['GET', 'POST'],
+      '/api/app/family/reunions/expenses/open': ['GET'],
       '/api/app/family/reunions/expenses/recorded': ['GET'],
       '/api/app/family/reunions/expenses/ledger': ['GET'],
       '/api/app/family/reunions/expense': ['GET'],
@@ -12808,6 +12809,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/family/reunions/expenses/open') {
+    if (method !== 'GET') return null;
+    const status = params.get('status');
+    if (params.getAll('status').length > 1) return null;
+    if (status && !['RECORDED', 'DISTRIBUTED', 'CANCELLED'].includes(status)) return null;
+    if ([...params.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/family/reunions/expenses/recorded') {
     if (method !== 'GET') return null;

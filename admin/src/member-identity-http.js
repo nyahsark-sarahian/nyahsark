@@ -1431,6 +1431,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/family/reunions/rsvp',
   '/api/app/family/reunions/rsvp/recorded',
   '/api/app/family/reunions/expenses',
+  '/api/app/family/reunions/expenses/open',
   '/api/app/family/reunions/expenses/recorded',
   '/api/app/family/reunions/expenses/shares/recorded',
   '/api/app/family/reunions/expenses/ledger',
@@ -2738,6 +2739,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/family/reunions/rsvp',
   '/api/app/family/reunions/rsvp/recorded',
   '/api/app/family/reunions/expenses',
+  '/api/app/family/reunions/expenses/open',
   '/api/app/family/reunions/expenses/recorded',
   '/api/app/family/reunions/expenses/shares/recorded',
   '/api/app/family/reunions/expenses/ledger',
@@ -18507,6 +18509,65 @@ async function dispatchMember(request, env, url) {
         status: item.status
       }))
     }, 200);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/family/reunions/expenses/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['RECORDED', 'DISTRIBUTED', 'CANCELLED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const families = await listMemberFamily(env.DB, principal);
+    const gathered = [];
+    for (const space of families.items || []) {
+      const reunions = await listMemberFamilyReunions(env.DB, principal, space.family_id);
+      for (const reunion of reunions.items || []) {
+        const listed = await listMemberFamilyReunionExpenses(env.DB, principal, reunion.reunion_id);
+        gathered.push(...(listed.items || []));
+      }
+    }
+    const items = gathered
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        currency_code: item.currency_code,
+        charged: false,
+        payment_moved: false,
+        live_payment: false,
+        faith_scope: 'CATHOLIC',
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      charged: false,
+      payment_moved: false,
+      live_payment: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/family/reunions/expenses/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

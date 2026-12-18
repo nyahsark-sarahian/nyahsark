@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Family reunion expense open list | Family reunion expense open list | LOCAL_TESTED |
 | Cart switch check open list | Cart switch check open list | LOCAL_TESTED |
 | Artisan recognition open list | Artisan recognition open list | LOCAL_TESTED |
 | Artisan portfolio open list | Artisan portfolio open list | LOCAL_TESTED |

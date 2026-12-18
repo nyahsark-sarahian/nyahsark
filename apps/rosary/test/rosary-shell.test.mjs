@@ -14855,6 +14855,62 @@ test('Rosary refuse admin grant shows loading then error', async () => {
   assert.match(done.error, /module-administrator/i);
 });
 
+test('Rosary settings screen refuses an empty reminder channel', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getSettings() {
+        reads += 1;
+        return {
+          account_id: 'account-aaaaaaaa',
+          preferred_language: 'en',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {channel: ''}
+        };
+      }
+    }
+  });
+  const opened = shell.openSettings();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await opened;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /live reminder/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary settings screen keeps the language when the reminder channel is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getSettings() {
+        reads += 1;
+        return {
+          account_id: 'account-aaaaaaaa',
+          preferred_language: 'en',
+          live_email: false,
+          delivery_guaranteed: false,
+          hardware: false,
+          hebrew_yiddish_approved: false,
+          reminders: {preference_id: 'rosary-rem-aaaaaaaa'}
+        };
+      }
+    }
+  });
+  const done = await shell.openSettings();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Reminder delivery stays off/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary settings screen shows loading then empty', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

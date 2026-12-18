@@ -2423,6 +2423,9 @@ export function createRosaryShell({session, client} = {}) {
         if (settings.reminders?.channel && settings.reminders.channel !== 'NONE') {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (settings.reminders?.channel != null && settings.reminders.channel !== 'NONE') {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         account = account
           ? {...account, preferred_language: settings.preferred_language || account.preferred_language}
           : account;

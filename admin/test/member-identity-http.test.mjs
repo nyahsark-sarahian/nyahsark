@@ -8298,6 +8298,16 @@ test('recorded liturgy applicability is read after the applicability POST', asyn
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await runTotal(), 0);
+  const liturgyApplicabilityEmpty = await call(env, '/api/app/liturgical-rubrics/applicability/open?status=CANDIDATE', {token: login.payload.token});
+  assert.equal(liturgyApplicabilityEmpty.response.status, 200);
+  assert.deepEqual(liturgyApplicabilityEmpty.payload.items, []);
+  assert.equal(liturgyApplicabilityEmpty.payload.identity_verification.enabled, false);
+  const liturgyApplicabilityBad = await call(env, '/api/app/liturgical-rubrics/applicability/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(liturgyApplicabilityBad.response.status, 400);
+  const liturgyApplicabilityPhoto = await call(env, '/api/app/liturgical-rubrics/applicability/open?photo=1', {token: login.payload.token});
+  assert.equal(liturgyApplicabilityPhoto.response.status, 400);
+  const liturgyApplicabilityStorefront = await call(env, '/api/app/liturgical-rubrics/applicability/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(liturgyApplicabilityStorefront.response.status, 404);
   const norm = await call(env, '/api/app/liturgical-rubrics/norms', {
     method: 'POST',
     token: login.payload.token,
@@ -8427,6 +8437,37 @@ test('recorded liturgy applicability is read after the applicability POST', asyn
   assert.equal(storedRun?.status, 'CANDIDATE');
   assert.equal(Number(storedRun?.silent_jurisdiction), 0);
   assert.equal(Number(storedRun?.human_confirmed), 0);
+  const liturgyApplicabilityBuyer = await call(env, '/api/app/liturgical-rubrics/applicability/open?status=CANDIDATE', {token: buyerLogin.payload.token});
+  assert.equal(liturgyApplicabilityBuyer.response.status, 403);
+  const liturgyApplicabilityConfirmed = await call(env, '/api/app/liturgical-rubrics/applicability/open?status=CONFIRMED', {token: login.payload.token});
+  assert.equal(liturgyApplicabilityConfirmed.response.status, 200);
+  assert.deepEqual(liturgyApplicabilityConfirmed.payload.items, []);
+  const liturgyApplicabilityOpen = await call(env, '/api/app/liturgical-rubrics/applicability/open?status=CANDIDATE', {token: login.payload.token});
+  assert.equal(liturgyApplicabilityOpen.response.status, 200);
+  assert.equal(liturgyApplicabilityOpen.payload.items.length, 1);
+  assert.equal(liturgyApplicabilityOpen.payload.items[0].status, 'CANDIDATE');
+  assert.equal(liturgyApplicabilityOpen.payload.items[0].human_confirmed, false);
+  assert.equal(liturgyApplicabilityOpen.payload.items[0].silent_jurisdiction, false);
+  assert.equal(liturgyApplicabilityOpen.payload.items[0].validity_guaranteed, false);
+  assert.equal(liturgyApplicabilityOpen.payload.items[0].sacrament_validity, false);
+  assert.equal(liturgyApplicabilityOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(liturgyApplicabilityOpen.payload.items[0].live_email, false);
+  assert.equal(liturgyApplicabilityOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(liturgyApplicabilityOpen.payload.items[0].live_payment, false);
+  assert.equal(liturgyApplicabilityOpen.payload.identity_verification.enabled, false);
+  assert.equal(liturgyApplicabilityOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(liturgyApplicabilityOpen.payload.payment_executed, false);
+  assert.equal(liturgyApplicabilityOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const liturgyApplicabilityText = JSON.stringify(liturgyApplicabilityOpen.payload);
+  assert.equal(liturgyApplicabilityText.includes('Sandbox celebration'), false);
+  assert.equal(liturgyApplicabilityText.includes('Sandbox rite'), false);
+  assert.equal(liturgyApplicabilityText.includes('Sandbox jurisdiction'), false);
+  assert.equal(liturgyApplicabilityText.includes('Sandbox date'), false);
+  assert.equal(liturgyApplicabilityText.includes('lit-app-'), false);
+  assert.equal(liturgyApplicabilityText.includes('legal advice'), false);
+  const liturgyRunsStill = await call(env, '/api/app/liturgical-rubrics/applicability', {token: login.payload.token});
+  assert.equal(liturgyRunsStill.response.status, 200);
+  assert.equal(JSON.stringify(liturgyRunsStill.payload).includes('Sandbox celebration'), true);
 });
 
 test('recorded liturgy passage is read after the passage POST', async () => {

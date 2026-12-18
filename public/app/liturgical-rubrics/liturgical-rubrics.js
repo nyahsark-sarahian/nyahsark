@@ -261,6 +261,27 @@ document.getElementById('search-form')?.addEventListener('submit', async (event)
   paintSurface(panel, 'ready', items.map((item) => item.title).join('; ') + '. Jurisdiction is never chosen silently.');
 });
 
+document.getElementById('liturgy-applicability-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('liturgy-applicability-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/liturgical-rubrics/applicability/open?status=CANDIDATE');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'CANDIDATE' && item?.human_confirmed === false && item?.silent_jurisdiction === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible applicability runs keep the celebration hidden.'
+        : (payload?.error || 'Visible applicability runs could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('liturgy-applicability-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

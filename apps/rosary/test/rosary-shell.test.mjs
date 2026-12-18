@@ -5058,6 +5058,69 @@ for (const [key, label] of marketplaceListingFlags) {
   });
 }
 
+function familyInvitationRow(overrides = {}, omit = []) {
+  const row = {
+    invitation_id: 'invitation-aaaaaaaa',
+    invitation_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyInvitationPayload(overrides = {}, omit = [], item = familyInvitationRow()) {
+  const row = {
+    items: item ? [item] : [],
+    invitation_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyInvitationCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyInvitations() { return payload; }
+    }
+  });
+  return shell.openFamilyInvitations();
+}
+
+const familyInvitationFlags = [
+  ['invitation_sent', 'invitation'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyInvitationFlags) {
+  test(`Rosary family invitations refuse an empty ${label} flag`, async () => {
+    const done = await familyInvitationCase(familyInvitationPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family invitations/i);
+  });
+  test(`Rosary family invitations keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyInvitationCase(familyInvitationPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family invitations stay on the website Worker/i);
+  });
+  test(`Rosary family invitations refuse an empty ${label} flag on an invitation row`, async () => {
+    const done = await familyInvitationCase(familyInvitationPayload({}, [], familyInvitationRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family invitations/i);
+  });
+  test(`Rosary family invitations keep the overlay when an invitation row ${label} flag is omitted`, async () => {
+    const done = await familyInvitationCase(familyInvitationPayload({}, [], familyInvitationRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family invitations stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -4385,6 +4385,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.invitation_sent || payload.live_email) {
       throw new Error('Native app refused website family invitations.');
     }
+    if (payload.invitation_sent === '') {
+      throw new Error('Native app refused website family invitations.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website family invitations.');
+    }
+    const invitationItems = Array.isArray(payload.items) ? payload.items : [];
+    if (invitationItems.some((item) => item?.invitation_sent || item?.live_email)) {
+      throw new Error('Native app refused website family invitations.');
+    }
+    if (invitationItems.some((item) => item?.invitation_sent === '')) {
+      throw new Error('Native app refused website family invitations.');
+    }
+    if (invitationItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website family invitations.');
+    }
     return {route: 'website-family-invitations', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-households') {

@@ -20884,6 +20884,16 @@ test('recorded sacred music work is read after the catalog POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await workTotal(), 0);
+  const musicWorkEmpty = await call(env, '/api/app/sacred-music/works/open?status=CATALOGED', {token: login.payload.token});
+  assert.equal(musicWorkEmpty.response.status, 200);
+  assert.deepEqual(musicWorkEmpty.payload.items, []);
+  assert.equal(musicWorkEmpty.payload.identity_verification.enabled, false);
+  const musicWorkBad = await call(env, '/api/app/sacred-music/works/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(musicWorkBad.response.status, 400);
+  const musicWorkPhoto = await call(env, '/api/app/sacred-music/works/open?photo=1', {token: login.payload.token});
+  assert.equal(musicWorkPhoto.response.status, 400);
+  const musicWorkStorefront = await call(env, '/api/app/sacred-music/works/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(musicWorkStorefront.response.status, 404);
   const created = await call(env, '/api/app/sacred-music/works', {
     method: 'POST',
     token: login.payload.token,
@@ -20955,6 +20965,40 @@ test('recorded sacred music work is read after the catalog POST', async () => {
   assert.equal(storedResult.liturgical_approval, 'PENDING');
   assert.equal(storedResult.performance_scored, undefined);
   assert.equal(storedResult.voice_biometrics, undefined);
+  const musicWorkBuyer = await call(env, '/api/app/sacred-music/works/open?status=CATALOGED', {token: buyerLogin.payload.token});
+  assert.equal(musicWorkBuyer.response.status, 403);
+  const musicWorkArchived = await call(env, '/api/app/sacred-music/works/open?status=ARCHIVED', {token: login.payload.token});
+  assert.equal(musicWorkArchived.response.status, 200);
+  assert.deepEqual(musicWorkArchived.payload.items, []);
+  const musicWorkOpen = await call(env, '/api/app/sacred-music/works/open?status=CATALOGED', {token: login.payload.token});
+  assert.equal(musicWorkOpen.response.status, 200);
+  assert.equal(musicWorkOpen.payload.items.length, 1);
+  assert.equal(musicWorkOpen.payload.items[0].status, 'CATALOGED');
+  assert.equal(musicWorkOpen.payload.items[0].rights_status, 'LICENSED');
+  assert.equal(musicWorkOpen.payload.items[0].liturgical_approval, 'PENDING');
+  assert.equal(musicWorkOpen.payload.items[0].performance_scored, false);
+  assert.equal(musicWorkOpen.payload.items[0].public_roster, false);
+  assert.equal(musicWorkOpen.payload.items[0].voice_biometrics, false);
+  assert.equal(musicWorkOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(musicWorkOpen.payload.items[0].live_email, false);
+  assert.equal(musicWorkOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(musicWorkOpen.payload.items[0].live_payment, false);
+  assert.equal(musicWorkOpen.payload.identity_verification.enabled, false);
+  assert.equal(musicWorkOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(musicWorkOpen.payload.payment_executed, false);
+  assert.equal(musicWorkOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const musicWorkText = JSON.stringify(musicWorkOpen.payload);
+  assert.equal(musicWorkText.includes('Sandbox hymn'), false);
+  assert.equal(musicWorkText.includes('sandbox-hymn'), false);
+  assert.equal(musicWorkText.includes('Sandbox composer'), false);
+  assert.equal(musicWorkText.includes('Sandbox edition'), false);
+  assert.equal(musicWorkText.includes('Buyer hymn'), false);
+  assert.equal(musicWorkText.includes('mus-wrk-'), false);
+  assert.equal(musicWorkText.includes('legal advice'), false);
+  const musicWorksStill = await call(env, '/api/app/sacred-music/works', {token: login.payload.token});
+  assert.equal(musicWorksStill.response.status, 200);
+  assert.equal(JSON.stringify(musicWorksStill.payload).includes('Sandbox hymn'), true);
+  assert.equal(JSON.stringify(musicWorksStill.payload).includes('Sandbox composer'), true);
 });
 
 test('recorded disability accommodation request is read after the request POST', async () => {

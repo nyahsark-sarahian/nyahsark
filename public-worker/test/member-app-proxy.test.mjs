@@ -2200,6 +2200,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(liturgyPages, /data-app-state="empty"/);
   assert.equal(/\/offertory|\/rosary|\/myworks|\/parish-assistance/.test(liturgyPages), false);
   assert.match(musicPages, /\/api\/app\/sacred-music\/works/);
+  assert.match(musicPages, /sacred-music-work-open-read-form/);
+  assert.match(musicPages, /\/api\/app\/sacred-music\/works\/open\?status=CATALOGED/);
   assert.match(musicPages, /sacred-music-work-recorded-read-form/);
   assert.match(musicPages, /work-command-read-form/);
   assert.match(musicPages, /sacred-music-plan-open-read-form/);
@@ -10176,6 +10178,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/sacred-music/works/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=smwk-art-http1');
   assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/works/recorded?request_id=smwk-art-http1&foo=1'), env)).status, 404);
+  const musicWorkOpen = await proxyPublicRequest(request('/api/app/sacred-music/works/open?status=CATALOGED'), env);
+  assert.equal(musicWorkOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/sacred-music/works/open');
+  assert.equal(new URL(observed.url).search, '?status=CATALOGED');
+  assert.equal((await proxyPublicRequest(request('/api/app/sacred-music/works/open?status=CATALOGED&foo=1'), env)).status, 404);
   const musicWorkCommand = await proxyPublicRequest(request('/api/app/sacred-music/works/command?request_id=http-mus-wrk-000000001'), env);
   assert.equal(musicWorkCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/sacred-music/works/command');

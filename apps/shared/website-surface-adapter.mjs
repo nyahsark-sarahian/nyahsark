@@ -6150,6 +6150,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.assessment_sent || payload.live_email) {
       throw new Error('Native app refused website artisan assessments.');
     }
+    if (payload.assessment_sent === '') {
+      throw new Error('Native app refused website artisan assessments.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan assessments.');
+    }
+    const artisanAssessmentItems = Array.isArray(payload.items) ? payload.items : [];
+    if (artisanAssessmentItems.some((item) => item?.assessment_sent || item?.live_email)) {
+      throw new Error('Native app refused website artisan assessments.');
+    }
+    if (artisanAssessmentItems.some((item) => item?.assessment_sent === '')) {
+      throw new Error('Native app refused website artisan assessments.');
+    }
+    if (artisanAssessmentItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan assessments.');
+    }
     return {route: 'website-artisan-assessments', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-assistance-referrals') {

@@ -106722,3 +106722,56 @@ test('Offertory memorial save keeps the memorial when handoff and dedication sta
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Nothing was charged/i);
 });
+
+function campaignGiftRow(extra) {
+  return Object.assign({
+    intent_id: 'intent-aaaaaaaa',
+    campaign_id: 'campaign-aaaaaaaa',
+    parish_id: 'parish-aaaaaaaa',
+    amount_cents: 2500,
+    charged: false,
+    payment_attempted: false,
+    status: 'INTENT_RECORDED',
+    visibility: 'NAMED',
+    faith_scope: 'CATHOLIC',
+    cadence: 'ONE_TIME',
+    currency_code: 'USD',
+    accepting_gifts: true
+  }, extra);
+}
+
+async function campaignGiftCase(extra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getCampaign() { return openCampaignRow(); },
+      async createCampaignGift() { return campaignGiftRow(extra); },
+      async listIntents() { return {items: [], faith_scope: 'CATHOLIC', charged: false}; },
+      async getIntent() { return campaignGiftRow({}); }
+    }
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  return shell.submitCampaignGift();
+}
+
+test('Offertory campaign gift refuses an empty accepting flag', async () => {
+  const done = await campaignGiftCase({accepting_gifts: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'campaign');
+  assert.match(done.error, /charged or emailed/i);
+});
+
+test('Offertory campaign gift keeps the pledge when the accepting flag is omitted', async () => {
+  const done = await campaignGiftCase({accepting_gifts: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});
+
+test('Offertory campaign gift keeps the pledge when gifts stay accepted', async () => {
+  const done = await campaignGiftCase({});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Received 0.00/i);
+});

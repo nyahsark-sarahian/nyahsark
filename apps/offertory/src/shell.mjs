@@ -232,6 +232,9 @@ function rejectCampaignGift(row) {
   if (row?.accepting_gifts === false || (row?.cadence && row.cadence !== 'ONE_TIME')) {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.accepting_gifts === '') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (row?.cadence != null && row.cadence !== 'ONE_TIME') {
     throw new Error('Offertory app refused a charged or emailed response');
   }

@@ -40784,6 +40784,23 @@ test('recorded artisan assignment template is read after the template POST', asy
   });
   assert.equal(empty.response.status, 400);
   assert.equal(await templateTotal(), 0);
+  assert.equal((await call(env, '/api/app/artisan/templates/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/templates/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/templates/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/templates/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/templates/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/templates/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/templates/open?status=APPROVED&status=DRAFT', {token: login.payload.token})).response.status, 404);
+  const emptyTemplateOpen = await call(env, '/api/app/artisan/templates/open', {token: login.payload.token});
+  assert.equal(emptyTemplateOpen.response.status, 200);
+  assert.equal(emptyTemplateOpen.payload.items.length, 0);
+  assert.equal(await templateTotal(), 0);
+  assert.equal(emptyTemplateOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyTemplateOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyTemplateOpen.payload.faith_inferred, false);
+  assert.equal(emptyTemplateOpen.payload.live_email_sent, false);
+  assert.equal(emptyTemplateOpen.payload.payment_executed, false);
+  assert.equal(emptyTemplateOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/templates', {
     method: 'POST',
     token: login.payload.token,
@@ -40833,6 +40850,7 @@ test('recorded artisan assignment template is read after the template POST', asy
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await templateTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/templates/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/templates/recorded?request_id=tpl-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -40891,6 +40909,40 @@ test('recorded artisan assignment template is read after the template POST', asy
   assert.equal(commandText.includes(stored.title), false);
   assert.equal(commandText.includes(stored.steps_summary), false);
   assert.equal(commandText.includes(stored.id), false);
+  const templateOpen = await call(env, '/api/app/artisan/templates/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(templateOpen.response.status, 200);
+  assert.equal(templateOpen.payload.items.length, 1);
+  assert.equal(templateOpen.payload.items[0].status, 'APPROVED');
+  assert.equal(templateOpen.payload.items[0].content_classification, 'NEUTRAL');
+  assert.equal(templateOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(templateOpen.payload.items[0].public, false);
+  assert.equal(templateOpen.payload.items[0].file_uploaded, false);
+  assert.equal(templateOpen.payload.items[0].faith_inferred, false);
+  assert.equal(templateOpen.payload.items[0].teaching_authority, false);
+  assert.equal(templateOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(templateOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(templateOpen.payload.items[0].kyc_live, false);
+  assert.equal(templateOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(templateOpen.payload.items[0].live_email, false);
+  assert.equal(templateOpen.payload.items[0].live_payment, false);
+  const templateOpenText = JSON.stringify(templateOpen.payload);
+  assert.equal(templateOpenText.includes('Sandbox template'), false);
+  assert.equal(templateOpenText.includes('Sandbox steps'), false);
+  assert.equal(templateOpenText.includes('Sandbox kit'), false);
+  assert.equal(templateOpenText.includes('Sandbox access'), false);
+  assert.equal(templateOpenText.includes('artisan-tpl-'), false);
+  assert.equal(templateOpenText.includes('JEWISH'), false);
+  assert.equal(templateOpenText.includes(stored.id), false);
+  assert.equal((await call(env, '/api/app/artisan/templates/open?status=DRAFT', {token: login.payload.token})).payload.items.length, 0);
+  const existingTemplates = await call(env, '/api/app/artisan/templates', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingTemplates.payload).includes('Sandbox template'), true);
+  assert.equal(JSON.stringify(existingTemplates.payload).includes('Sandbox steps'), true);
+  assert.equal(templateOpen.payload.identity_verification.enabled, false);
+  assert.equal(templateOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(templateOpen.payload.faith_inferred, false);
+  assert.equal(templateOpen.payload.live_email_sent, false);
+  assert.equal(templateOpen.payload.payment_executed, false);
+  assert.equal(templateOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan earnings entry is read after the earnings POST', async () => {

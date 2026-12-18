@@ -6864,6 +6864,69 @@ for (const [key, label] of artisanHelpFlags) {
   });
 }
 
+function artisanScheduleRow(overrides = {}, omit = []) {
+  const row = {
+    schedule_id: 'schedule-aaaaaaaa',
+    schedule_changed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanSchedulePayload(overrides = {}, omit = [], item = artisanScheduleRow()) {
+  const row = {
+    items: item ? [item] : [],
+    schedule_changed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanScheduleCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanSchedules() { return payload; }
+    }
+  });
+  return shell.openArtisanSchedules();
+}
+
+const artisanScheduleFlags = [
+  ['schedule_changed', 'schedule'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of artisanScheduleFlags) {
+  test(`Rosary artisan schedules refuses an empty ${label} flag`, async () => {
+    const done = await artisanScheduleCase(artisanSchedulePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan schedules/i);
+  });
+  test(`Rosary artisan schedules keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await artisanScheduleCase(artisanSchedulePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan schedules stay on the website Worker/i);
+  });
+  test(`Rosary artisan schedules refuses an empty ${label} flag on a schedule row`, async () => {
+    const done = await artisanScheduleCase(artisanSchedulePayload({}, [], artisanScheduleRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan schedules/i);
+  });
+  test(`Rosary artisan schedules keeps the overlay when a schedule row ${label} flag is omitted`, async () => {
+    const done = await artisanScheduleCase(artisanSchedulePayload({}, [], artisanScheduleRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan schedules stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

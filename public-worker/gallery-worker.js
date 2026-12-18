@@ -966,6 +966,7 @@ function publicRoute(pathname, method) {
       '/api/app/artisan/recognition': ['GET'],
       '/api/app/artisan/recognitions/consent': ['GET', 'POST'],
       '/api/app/artisan/portfolio': ['GET', 'POST'],
+      '/api/app/artisan/portfolio/open': ['GET'],
       '/api/app/artisan/portfolio/recorded': ['GET'],
       '/api/app/artisan/portfolio/item': ['GET'],
       '/api/app/artisan/portfolio/consent': ['GET', 'POST'],
@@ -9529,6 +9530,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!recognitionId || params.getAll('recognition_id').length !== 1) return null;
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(recognitionId)) return null;
     return `?recognition_id=${encodeURIComponent(recognitionId)}`;
+  }
+  if (url.pathname === '/api/app/artisan/portfolio/open') {
+    if (method !== 'GET') return null;
+    const visibility = params.get('visibility');
+    if (params.getAll('visibility').length > 1) return null;
+    if (visibility && !['PRIVATE', 'CONSENT_REQUIRED'].includes(visibility)) return null;
+    if ([...params.keys()].some((key) => key !== 'visibility')) return null;
+    if (!visibility) return '';
+    return `?visibility=${encodeURIComponent(visibility)}`;
   }
   if (url.pathname === '/api/app/artisan/portfolio/recorded') {
     if (method !== 'GET') return null;

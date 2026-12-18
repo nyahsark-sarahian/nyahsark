@@ -42356,6 +42356,26 @@ test('recorded artisan portfolio item is read after the portfolio POST', async (
   });
   assert.equal(profile.response.status, 201);
   body.participant_id = profile.payload.participant_id;
+  assert.equal((await call(env, '/api/app/artisan/portfolio/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/open?object_key=private-ref-01', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/open?visibility=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/open?visibility=PRIVATE&visibility=CONSENT_REQUIRED', {token: login.payload.token})).response.status, 404);
+  const emptyPortfolioOpen = await call(env, '/api/app/artisan/portfolio/open', {token: login.payload.token});
+  assert.equal(emptyPortfolioOpen.response.status, 200);
+  assert.equal(emptyPortfolioOpen.payload.items.length, 0);
+  assert.equal(await itemTotal(), 0);
+  assert.equal(emptyPortfolioOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyPortfolioOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyPortfolioOpen.payload.faith_inferred, false);
+  assert.equal(emptyPortfolioOpen.payload.live_email_sent, false);
+  assert.equal(emptyPortfolioOpen.payload.payment_executed, false);
+  assert.equal(emptyPortfolioOpen.payload.file_uploaded, false);
+  assert.equal(emptyPortfolioOpen.payload.live_storage, false);
+  assert.equal(emptyPortfolioOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/portfolio', {
     method: 'POST',
     token: login.payload.token,
@@ -42405,6 +42425,7 @@ test('recorded artisan portfolio item is read after the portfolio POST', async (
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await itemTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/portfolio/recorded?request_id=pfo-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -42461,6 +42482,44 @@ test('recorded artisan portfolio item is read after the portfolio POST', async (
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.title), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.object_key), false);
   assert.equal(JSON.stringify(commandStill.payload).includes(stored.id), false);
+  const portfolioOpen = await call(env, '/api/app/artisan/portfolio/open?visibility=PRIVATE', {token: login.payload.token});
+  assert.equal(portfolioOpen.response.status, 200);
+  assert.equal(portfolioOpen.payload.items.length, 1);
+  assert.equal(portfolioOpen.payload.items[0].visibility, 'PRIVATE');
+  assert.equal(portfolioOpen.payload.items[0].public_consent, false);
+  assert.equal(portfolioOpen.payload.items[0].storefront_target, null);
+  assert.equal(portfolioOpen.payload.items[0].file_uploaded, false);
+  assert.equal(portfolioOpen.payload.items[0].live_storage, false);
+  assert.equal(portfolioOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(portfolioOpen.payload.items[0].public, false);
+  assert.equal(portfolioOpen.payload.items[0].faith_inferred, false);
+  assert.equal(portfolioOpen.payload.items[0].teaching_authority, false);
+  assert.equal(portfolioOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(portfolioOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(portfolioOpen.payload.items[0].kyc_live, false);
+  assert.equal(portfolioOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(portfolioOpen.payload.items[0].live_email, false);
+  assert.equal(portfolioOpen.payload.items[0].live_payment, false);
+  const portfolioOpenText = JSON.stringify(portfolioOpen.payload);
+  assert.equal(portfolioOpenText.includes(stored.title), false);
+  assert.equal(portfolioOpenText.includes(stored.object_key), false);
+  assert.equal(portfolioOpenText.includes(stored.id), false);
+  assert.equal(portfolioOpenText.includes(stored.participant_id), false);
+  assert.equal(portfolioOpenText.includes('artisan-pfo-'), false);
+  assert.equal(portfolioOpenText.includes('artisan-person-'), false);
+  assert.equal(portfolioOpenText.includes('Sandbox artisan'), false);
+  assert.equal(portfolioOpenText.includes('HEBREW_JEWISH'), false);
+  assert.equal((await call(env, '/api/app/artisan/portfolio/open?visibility=CONSENT_REQUIRED', {token: login.payload.token})).payload.items.length, 0);
+  const existingPortfolio = await call(env, '/api/app/artisan/portfolio', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingPortfolio.payload).includes(stored.title), true);
+  assert.equal(portfolioOpen.payload.identity_verification.enabled, false);
+  assert.equal(portfolioOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(portfolioOpen.payload.faith_inferred, false);
+  assert.equal(portfolioOpen.payload.live_email_sent, false);
+  assert.equal(portfolioOpen.payload.payment_executed, false);
+  assert.equal(portfolioOpen.payload.file_uploaded, false);
+  assert.equal(portfolioOpen.payload.live_storage, false);
+  assert.equal(portfolioOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan recognition is read after the recognition POST', async () => {

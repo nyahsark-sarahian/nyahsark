@@ -4330,6 +4330,27 @@ document.getElementById('independent-form')?.addEventListener('submit', async (e
   }
 });
 
+document.getElementById('portfolio-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('portfolio-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/artisan/portfolio/open?visibility=PRIVATE');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => (item?.visibility === 'PRIVATE' || item?.visibility === 'CONSENT_REQUIRED') && typeof item?.public_consent === 'boolean' && item?.file_uploaded === false && item?.live_storage === false && item?.faith_scope === 'CATHOLIC' && item?.public === false && item?.kyc_live === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.file_uploaded === false && payload.live_storage === false && payload.identity_verification?.enabled === false
+        ? 'Visible portfolio items keep the title hidden.'
+        : (payload?.error || 'Visible portfolio items could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('portfolio-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

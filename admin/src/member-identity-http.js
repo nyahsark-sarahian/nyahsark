@@ -1557,6 +1557,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/recognition',
   '/api/app/artisan/recognitions/consent',
   '/api/app/artisan/portfolio',
+  '/api/app/artisan/portfolio/open',
   '/api/app/artisan/portfolio/recorded',
   '/api/app/artisan/portfolio/item',
   '/api/app/artisan/portfolio/consent',
@@ -2993,6 +2994,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/recognition',
   '/api/app/artisan/recognitions/consent',
   '/api/app/artisan/portfolio',
+  '/api/app/artisan/portfolio/open',
   '/api/app/artisan/portfolio/recorded',
   '/api/app/artisan/portfolio/item',
   '/api/app/artisan/portfolio/consent',
@@ -26508,6 +26510,56 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/portfolio/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['visibility', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['PRIVATE', 'CONSENT_REQUIRED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const visibility = url.searchParams.get('visibility');
+    if (url.searchParams.getAll('visibility').length > 1) throw new HttpError(404, 'Not found');
+    if (visibility && !states.has(visibility)) throw new HttpError(400, 'Visibility is invalid');
+    const listed = await listMemberArtisanPortfolio(env.DB, principal);
+    const items = (listed.items || [])
+      .filter((item) => !visibility || item.visibility === visibility)
+      .map((item) => ({
+        visibility: item.visibility,
+        public_consent: item.public_consent === true,
+        storefront_target: item.storefront_target || null,
+        file_uploaded: false,
+        live_storage: false,
+        faith_scope: 'CATHOLIC',
+        public: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email: false,
+        live_payment: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      file_uploaded: false,
+      live_storage: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/portfolio/recorded') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

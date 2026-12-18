@@ -1404,6 +1404,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /portfolio-consent-form/);
   assert.match(artisan, /portfolio-consent-command-read-form/);
   assert.match(artisan, /portfolio-list/);
+  assert.match(artisan, /portfolio-open-read-form/);
   assert.match(artisan, /portfolio-recorded-read-form/);
   assert.match(artisan, /portfolio-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/portfolio/);
@@ -4710,6 +4711,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 404);
+  const portfolioOpen = await proxyPublicRequest(request('/api/app/artisan/portfolio/open?visibility=PRIVATE'), env);
+  assert.equal(portfolioOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/portfolio/open');
+  assert.equal(new URL(observed.url).search, '?visibility=PRIVATE');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/portfolio/open?visibility=PRIVATE&foo=1'), env)).status, 404);
   const portfolioList = await proxyPublicRequest(request('/api/app/artisan/portfolio'), env);
   assert.equal(portfolioList.status, 200);
   const artisanPortfolioRecord = await proxyPublicRequest(

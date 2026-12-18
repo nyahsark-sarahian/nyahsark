@@ -6195,6 +6195,23 @@ test('recorded vault backup is read after the backup POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await backupTotal(), 0);
+  assert.equal((await call(env, '/api/app/vault/backups/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/vault/backups/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/vault/backups/open?verification_state=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/vault/backups/open?verification_state=RECORDED&verification_state=VERIFIED', {token: login.payload.token})).response.status, 404);
+  const emptyBackupOpen = await call(env, '/api/app/vault/backups/open', {token: login.payload.token});
+  assert.equal(emptyBackupOpen.response.status, 200);
+  assert.equal(emptyBackupOpen.payload.items.length, 0);
+  assert.equal(emptyBackupOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyBackupOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyBackupOpen.payload.faith_inferred, false);
+  assert.equal(emptyBackupOpen.payload.live_email_sent, false);
+  assert.equal(emptyBackupOpen.payload.payment_executed, false);
+  assert.equal(emptyBackupOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const owner = await env.DB.prepare(
     `SELECT account_subject FROM member_accounts WHERE handle=?`
   ).bind('vbak-owner').first();
@@ -6305,6 +6322,26 @@ test('recorded vault backup is read after the backup POST', async () => {
     `SELECT status FROM vault_projects WHERE id=?`
   ).bind(project.project_id).first();
   assert.equal(projectRow?.status, 'ACTIVE');
+  const backupOpen = await call(env, '/api/app/vault/backups/open?verification_state=RECORDED', {token: login.payload.token});
+  assert.equal(backupOpen.response.status, 200);
+  assert.equal(backupOpen.payload.items.length, 1);
+  assert.equal(backupOpen.payload.items.every((item) => item.verification_state === 'RECORDED' && item.object_count === 0 && item.live_storage === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const backupOpenText = JSON.stringify(backupOpen.payload);
+  assert.equal(backupOpenText.includes('sandbox-manifest'), false);
+  assert.equal(backupOpenText.includes('sandbox-backup-project'), false);
+  assert.equal(backupOpenText.includes('Sandbox vault project'), false);
+  assert.equal(backupOpenText.includes('vault-bak-'), false);
+  assert.equal(backupOpenText.includes('vault-proj-'), false);
+  assert.equal((await call(env, '/api/app/vault/backups/open?verification_state=VERIFIED', {token: login.payload.token})).payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/vault/backups/open?verification_state=FAILED', {token: login.payload.token})).payload.items.length, 0);
+  const existingBackups = await call(env, '/api/app/vault/backups', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingBackups.payload).includes('sandbox-manifest'), true);
+  assert.equal(backupOpen.payload.identity_verification.enabled, false);
+  assert.equal(backupOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(backupOpen.payload.faith_inferred, false);
+  assert.equal(backupOpen.payload.live_email_sent, false);
+  assert.equal(backupOpen.payload.payment_executed, false);
+  assert.equal(backupOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded vault folder is read after the folder POST', async () => {

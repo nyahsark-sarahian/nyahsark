@@ -818,6 +818,27 @@ document.getElementById('restore-form')?.addEventListener('submit', async (event
   }
 });
 
+document.getElementById('vault-backup-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('vault-backup-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/vault/backups/open?verification_state=RECORDED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => ['RECORDED', 'VERIFIED', 'FAILED'].includes(item?.verification_state) && item?.verification_state === 'RECORDED' && Number.isInteger(item?.object_count) && item.object_count >= 0 && item?.live_storage === false && item?.file_uploaded === false && item?.kyc_live === false && item?.public === false && item?.emergency_dispatch === false && item?.live_email === false && item?.live_payment === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.live_email_sent === false && payload.identity_verification?.enabled === false
+        ? 'Visible backups keep the manifest hidden.'
+        : (payload?.error || 'Visible backups could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('vault-backup-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

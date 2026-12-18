@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Vault backup open list | Vault backup open list | LOCAL_TESTED |
 | Contractor storefront open list | Contractor storefront open list | LOCAL_TESTED |
 | Contractor listing open list | Contractor listing open list | LOCAL_TESTED |
 | Contractor customization open list | Contractor customization open list | LOCAL_TESTED |

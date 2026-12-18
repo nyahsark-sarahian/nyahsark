@@ -1954,6 +1954,7 @@ function publicRoute(pathname, method) {
       '/api/app/vault/archives': ['GET'],
       '/api/app/vault/archive': ['GET'],
       '/api/app/vault/backups': ['GET', 'POST'],
+      '/api/app/vault/backups/open': ['GET'],
       '/api/app/vault/backups/command': ['GET'],
       '/api/app/vault/backups/recorded': ['GET'],
       '/api/app/vault/backup': ['GET'],
@@ -7499,6 +7500,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/vault/backups/open') {
+    if (method !== 'GET') return null;
+    const state = url.searchParams.get('verification_state');
+    if (url.searchParams.getAll('verification_state').length > 1) return null;
+    if (state && !['RECORDED', 'VERIFIED', 'FAILED'].includes(state)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'verification_state')) return null;
+    if (!state) return '';
+    return `?verification_state=${encodeURIComponent(state)}`;
   }
   if (url.pathname === '/api/app/vault/backups/recorded') {
     if ([...url.searchParams.keys()].some((key) => key !== 'request_id')) return null;

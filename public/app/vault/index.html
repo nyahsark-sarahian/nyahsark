@@ -178,6 +178,12 @@
       </label>
       <button class="button" type="submit">Record manifest</button>
     </form>
+    <form id="vault-backup-open-read-form" class="panel">
+      <h2>List visible backups</h2>
+      <p>Owner only. Lists recorded backups. The manifest reference stays hidden. A verified backup stays off this list.</p>
+      <button class="button" type="submit">List visible backups</button>
+      <p id="vault-backup-open-status" role="status"></p>
+    </form>
     <form id="vault-backup-recorded-read-form" class="panel">
       <h2>Read a stored backup</h2>
       <p>Owner only. Reads the stored backup record. The backup, project, manifest, and object count stay hidden. No file is uploaded. Live storage stays off.</p>

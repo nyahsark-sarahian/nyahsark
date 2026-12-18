@@ -261,6 +261,27 @@ document.getElementById('search-form')?.addEventListener('submit', async (event)
   paintSurface(panel, 'ready', items.map((item) => item.title).join('; ') + '. Jurisdiction is never chosen silently.');
 });
 
+document.getElementById('liturgy-applicability-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/liturgical-rubrics/applicability/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('run-result'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored applicability run read. The date stays hidden. Jurisdiction is never chosen silently. This run is not confirmed.'
+        : (payload?.error || 'The stored applicability run could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('applicability-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

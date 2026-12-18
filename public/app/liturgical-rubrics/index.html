@@ -146,6 +146,14 @@
       </label>
       <button class="button" type="submit">Run applicability</button>
     </form>
+    <form id="liturgy-applicability-recorded-read-form" class="panel">
+      <h2>Read a stored applicability run</h2>
+      <p>Owner only. Reads the stored candidate run. The date stays hidden. Jurisdiction is never chosen silently. This run is not confirmed.</p>
+      <label>Request
+        <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off" spellcheck="false">
+      </label>
+      <button class="button" type="submit">Read stored run</button>
+    </form>
     <form id="applicability-command-read-form" class="panel">
       <label>Applicability request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

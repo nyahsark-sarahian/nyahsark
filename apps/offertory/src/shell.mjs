@@ -167,7 +167,13 @@ function rejectMemorialShape(row) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.faith_scope != null && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   if (row?.visibility && row.visibility !== 'NAMED') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
+  if (row?.visibility != null && row.visibility !== 'NAMED') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
   if (row?.status && row.status !== 'INTENT_RECORDED') {

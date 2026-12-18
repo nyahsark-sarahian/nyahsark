@@ -31389,6 +31389,22 @@ test('recorded formation plan is read after the plan POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/ocia/plans/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ocia/plans/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/plans/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/plans/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ocia/plans/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/plans/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ocia/plans/open?status=ACTIVE&status=CLEARED', {token: login.payload.token})).response.status, 404);
+  const emptyPlanOpen = await call(env, '/api/app/ocia/plans/open', {token: login.payload.token});
+  assert.equal(emptyPlanOpen.response.status, 200);
+  assert.equal(emptyPlanOpen.payload.items.length, 0);
+  assert.equal(emptyPlanOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyPlanOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyPlanOpen.payload.faith_inferred, false);
+  assert.equal(emptyPlanOpen.payload.live_email_sent, false);
+  assert.equal(emptyPlanOpen.payload.payment_executed, false);
+  assert.equal(emptyPlanOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/ocia/plans', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -31454,6 +31470,29 @@ test('recorded formation plan is read after the plan POST', async () => {
   assert.equal(command.payload.automatic_enrollment, false);
   assert.equal(command.payload.cross_parish_sharing, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox plan'), false);
+  const planOpen = await call(env, '/api/app/ocia/plans/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(planOpen.response.status, 200);
+  assert.equal(planOpen.payload.items.length, 1);
+  assert.equal(planOpen.payload.items.every((item) => item.status === 'ACTIVE' && item.automatic_enrollment === false && item.cross_parish_sharing === false && item.account_required === false && item.faith_inference === false && item.location_retained === false && item.teaching_authority === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const planOpenText = JSON.stringify(planOpen.payload);
+  assert.equal(planOpenText.includes('Sandbox plan'), false);
+  assert.equal(planOpenText.includes('Buyer plan'), false);
+  assert.equal(planOpenText.includes('Sandbox access'), false);
+  assert.equal(planOpenText.includes('sandbox-plan-topic'), false);
+  assert.equal(planOpenText.includes('language_preference'), false);
+  assert.equal(planOpenText.includes('"en"'), false);
+  assert.equal(planOpenText.includes('ocia-pln-'), false);
+  assert.equal(planOpenText.includes('ocia-top-'), false);
+  assert.equal((await call(env, '/api/app/ocia/plans/open?status=CLEARED', {token: login.payload.token})).payload.items.length, 0);
+  const existingPlans = await call(env, '/api/app/ocia/plans', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingPlans.payload).includes('Sandbox plan'), true);
+  assert.equal(JSON.stringify(existingPlans.payload).includes('Buyer plan'), false);
+  assert.equal(planOpen.payload.identity_verification.enabled, false);
+  assert.equal(planOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(planOpen.payload.faith_inferred, false);
+  assert.equal(planOpen.payload.live_email_sent, false);
+  assert.equal(planOpen.payload.payment_executed, false);
+  assert.equal(planOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded OCIA program is read after the program POST', async () => {

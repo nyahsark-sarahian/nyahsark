@@ -1791,6 +1791,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(ocia, /clear-command-read-form/);
   assert.match(ocia, /\/api\/app\/ocia\/plans\/clear\/command\?request_id=/);
   assert.match(ocia, /The plan command stays active/);
+  assert.match(ocia, /ocia-plan-open-read-form/);
   assert.match(ocia, /ocia-plan-recorded-read-form/);
   assert.match(ocia, /plan-command-read-form/);
   assert.match(ocia, /\/api\/app\/ocia\/inquiries/);
@@ -7556,6 +7557,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   const ociaPlans = await proxyPublicRequest(request('/api/app/ocia/plans'), env);
   assert.equal(ociaPlans.status, 200);
   assert.equal((await proxyPublicRequest(request('/api/app/ocia/plans?request_id=http-ocia-pln-00000001'), env)).status, 404);
+  const ociaPlanOpen = await proxyPublicRequest(request('/api/app/ocia/plans/open?status=ACTIVE'), env);
+  assert.equal(ociaPlanOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/ocia/plans/open');
+  assert.equal(new URL(observed.url).search, '?status=ACTIVE');
+  assert.equal((await proxyPublicRequest(request('/api/app/ocia/plans/open?status=ACTIVE&foo=1'), env)).status, 404);
   const ociaPlanRecord = await proxyPublicRequest(
     request('/api/app/ocia/plans/recorded?request_id=opln-art-http1'),
     env

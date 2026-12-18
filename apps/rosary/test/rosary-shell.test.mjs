@@ -1257,6 +1257,125 @@ test('Rosary coordinated prayer list keeps the session when the faith scope is o
   assert.equal(reads, 1);
 });
 
+test('Rosary coordinated prayer list refuses an empty status', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createLiveSession(body) {
+        return {
+          session_id: 'live-aaaaaaaa',
+          public_slug: 'local-coordinated-prayer',
+          title: 'Local coordinated prayer',
+          mystery_set: 'JOYFUL',
+          status: 'LIVE',
+          starts_at: body.startsAt,
+          participant_count: 0,
+          individual_enumeration: false,
+          faith_scope: 'CATHOLIC',
+          hardware: false
+        };
+      },
+      async listLiveSessions() {
+        return {
+          items: [{
+            session_id: 'live-aaaaaaaa',
+            public_slug: 'local-coordinated-prayer',
+            title: 'Local coordinated prayer',
+            mystery_set: 'JOYFUL',
+            status: '',
+            participant_count: 0,
+            individual_enumeration: false,
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }],
+          faith_scope: 'CATHOLIC',
+          individual_enumeration: false,
+          hardware: false
+        };
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {
+          session_id: 'live-aaaaaaaa',
+          title: 'Local coordinated prayer',
+          mystery_set: 'JOYFUL',
+          status: 'LIVE',
+          participation_status: 'NONE',
+          individual_enumeration: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const created = shell.createLiveSession();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware or enumeration/i);
+  assert.equal(reads, 0);
+});
+
+test('Rosary coordinated prayer list keeps the session when the status is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createLiveSession(body) {
+        return {
+          session_id: 'live-aaaaaaaa',
+          public_slug: 'local-coordinated-prayer',
+          title: 'Local coordinated prayer',
+          mystery_set: 'JOYFUL',
+          starts_at: body.startsAt,
+          participant_count: 0,
+          individual_enumeration: false,
+          faith_scope: 'CATHOLIC',
+          hardware: false
+        };
+      },
+      async listLiveSessions() {
+        return {
+          items: [{
+            session_id: 'live-aaaaaaaa',
+            public_slug: 'local-coordinated-prayer',
+            title: 'Local coordinated prayer',
+            mystery_set: 'JOYFUL',
+            status: 'LIVE',
+            participant_count: 0,
+            individual_enumeration: false,
+            faith_scope: 'CATHOLIC',
+            hardware: false
+          }],
+          faith_scope: 'CATHOLIC',
+          individual_enumeration: false,
+          hardware: false
+        };
+      },
+      async getLiveSession() {
+        reads += 1;
+        return {
+          session_id: 'live-aaaaaaaa',
+          title: 'Local coordinated prayer',
+          mystery_set: 'JOYFUL',
+          status: 'LIVE',
+          participation_status: 'NONE',
+          individual_enumeration: false,
+          hardware: false
+        };
+      }
+    }
+  });
+  const done = await shell.createLiveSession();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Coordinated prayer recorded/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary coordinated prayer refuses a different session title', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

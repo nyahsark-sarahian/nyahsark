@@ -1617,6 +1617,9 @@ export function createRosaryShell({session, client} = {}) {
         if (created?.faith_scope != null && listedLive?.faith_scope != null && listedLive.faith_scope !== created.faith_scope) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
+        if (created?.status != null && listedLive?.status != null && listedLive.status !== created.status) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
         selectedLiveSession = rejectLiveShape(rejectLiveWrite(await client.getLiveSession(created.session_id)), {status: 'LIVE', mystery: 'JOYFUL', participation: 'NONE'});
         if (selectedLiveSession?.title && selectedLiveSession.title !== liveTitle) {

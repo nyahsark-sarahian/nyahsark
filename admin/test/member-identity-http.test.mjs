@@ -34805,6 +34805,22 @@ test('recorded fact claim is read after the claim POST', async () => {
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/open?status=SUBMITTED&status=IN_REVIEW', {token: login.payload.token})).response.status, 404);
+  const emptyClaimOpen = await call(env, '/api/app/fact-checker/claims/open', {token: login.payload.token});
+  assert.equal(emptyClaimOpen.response.status, 200);
+  assert.equal(emptyClaimOpen.payload.items.length, 0);
+  assert.equal(emptyClaimOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyClaimOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyClaimOpen.payload.faith_inferred, false);
+  assert.equal(emptyClaimOpen.payload.live_email_sent, false);
+  assert.equal(emptyClaimOpen.payload.payment_executed, false);
+  assert.equal(emptyClaimOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/fact-checker/claims', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -34868,6 +34884,26 @@ test('recorded fact claim is read after the claim POST', async () => {
   assert.equal(command.payload.public, false);
   assert.equal(command.payload.ai_authorized, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox claim'), false);
+  const claimOpen = await call(env, '/api/app/fact-checker/claims/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(claimOpen.response.status, 200);
+  assert.equal(claimOpen.payload.items.length, 1);
+  assert.equal(claimOpen.payload.items.every((item) => item.status === 'SUBMITTED' && item.ai_authorized === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const claimOpenText = JSON.stringify(claimOpen.payload);
+  assert.equal(claimOpenText.includes('Sandbox claim'), false);
+  assert.equal(claimOpenText.includes('Buyer claim'), false);
+  assert.equal(claimOpenText.includes('Sandbox context'), false);
+  assert.equal(claimOpenText.includes('fac-clm-'), false);
+  assert.equal((await call(env, '/api/app/fact-checker/claims/open?status=IN_REVIEW', {token: login.payload.token})).payload.items.length, 0);
+  const existingClaims = await call(env, '/api/app/fact-checker/claims', {token: login.payload.token});
+  const existingClaimText = JSON.stringify(existingClaims.payload);
+  assert.equal(existingClaimText.includes('Sandbox context'), true);
+  assert.equal(existingClaimText.includes('Buyer claim'), false);
+  assert.equal(claimOpen.payload.identity_verification.enabled, false);
+  assert.equal(claimOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(claimOpen.payload.faith_inferred, false);
+  assert.equal(claimOpen.payload.live_email_sent, false);
+  assert.equal(claimOpen.payload.payment_executed, false);
+  assert.equal(claimOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded cyber check is read after the check POST', async () => {

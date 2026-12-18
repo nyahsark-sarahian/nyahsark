@@ -1140,6 +1140,7 @@ function publicRoute(pathname, method) {
       '/api/app/volunteer/notifications/recorded': ['GET'],
       '/api/app/volunteer/notification': ['GET'],
       '/api/app/fact-checker/claims': ['GET', 'POST'],
+      '/api/app/fact-checker/claims/open': ['GET'],
       '/api/app/fact-checker/claims/command': ['GET'],
       '/api/app/fact-checker/claims/recorded': ['GET'],
       '/api/app/fact-checker/claim': ['GET'],
@@ -6703,6 +6704,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) return null;
     if ([...params.keys()].some((key) => key !== 'request_id')) return null;
     return `?request_id=${encodeURIComponent(requestId)}`;
+  }
+  if (url.pathname === '/api/app/fact-checker/claims/open') {
+    if (method !== 'GET') return null;
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) return null;
+    if (status && !['SUBMITTED', 'IN_REVIEW', 'RESOLVED', 'WITHDRAWN'].includes(status)) return null;
+    if ([...url.searchParams.keys()].some((key) => key !== 'status')) return null;
+    if (!status) return '';
+    return `?status=${encodeURIComponent(status)}`;
   }
   if (url.pathname === '/api/app/fact-checker/claims/recorded') {
     if (!params.has('request_id')) return null;

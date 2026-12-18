@@ -155,6 +155,27 @@ async function loadFactChecker() {
   if (query.get('review_id')) await showReview(query.get('review_id'));
 }
 
+document.getElementById('fact-claim-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('fact-claim-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/fact-checker/claims/open?status=SUBMITTED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => ['SUBMITTED', 'IN_REVIEW', 'RESOLVED', 'WITHDRAWN'].includes(item?.status) && item?.status === 'SUBMITTED' && item?.ai_authorized === false && item?.public === false && item?.teaching_authority === false && item?.autonomous_theology === false && item?.emergency_dispatch === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible claims keep the claim hidden.'
+        : (payload?.error || 'Visible claims could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('fact-claim-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

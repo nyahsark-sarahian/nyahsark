@@ -10746,6 +10746,81 @@ test('Rosary archive-rights terms keeps the overlay when the closed flags are fa
   assert.match(done.status, /Archive-rights terms stay on the website Worker/i);
 });
 
+function artisanModuleRow(overrides = {}, omit = []) {
+  const row = {
+    module_id: 'module-aaaaaaaa',
+    module_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanModulePayload(overrides = {}, omit = [], item = artisanModuleRow()) {
+  const row = {
+    items: item ? [item] : [],
+    module_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanModuleCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanModules() { return payload; }
+    }
+  });
+  return shell.openArtisanModules();
+}
+
+const artisanModuleFlags = [
+  ['module_published', 'module'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of artisanModuleFlags) {
+  test(`Rosary artisan skill modules refuses an empty ${label} flag`, async () => {
+    const done = await artisanModuleCase(artisanModulePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan skill modules/i);
+  });
+  test(`Rosary artisan skill modules keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await artisanModuleCase(artisanModulePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan skill modules stay on the website Worker/i);
+  });
+  test(`Rosary artisan skill modules refuses an empty ${label} flag on a module row`, async () => {
+    const done = await artisanModuleCase(artisanModulePayload({}, [], artisanModuleRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan skill modules/i);
+  });
+  test(`Rosary artisan skill modules keeps the overlay when a module row ${label} flag is omitted`, async () => {
+    const done = await artisanModuleCase(artisanModulePayload({}, [], artisanModuleRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan skill modules stay on the website Worker/i);
+  });
+}
+
+test('Rosary artisan skill modules keeps the overlay when the closed flags are false', async () => {
+  const done = await artisanModuleCase(artisanModulePayload({
+    module_published: false,
+    live_email: false
+  }, [], artisanModuleRow({
+    module_published: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan skill modules stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

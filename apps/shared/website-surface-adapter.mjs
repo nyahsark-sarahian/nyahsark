@@ -6521,6 +6521,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.module_published || payload.live_email) {
       throw new Error('Native app refused website artisan skill modules.');
     }
+    if (payload.module_published === '') {
+      throw new Error('Native app refused website artisan skill modules.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan skill modules.');
+    }
+    const artisanModuleItems = Array.isArray(payload.items) ? payload.items : [];
+    if (artisanModuleItems.some((item) => item?.module_published || item?.live_email)) {
+      throw new Error('Native app refused website artisan skill modules.');
+    }
+    if (artisanModuleItems.some((item) => item?.module_published === '')) {
+      throw new Error('Native app refused website artisan skill modules.');
+    }
+    if (artisanModuleItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan skill modules.');
+    }
     return {route: 'website-artisan-modules', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-canon-sources') {

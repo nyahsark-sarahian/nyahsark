@@ -16746,6 +16746,143 @@ test('Rosary account create refuses a later content version', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary account reload refuses an empty account id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          content_version: 1,
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        };
+      },
+      async getAccount() {
+        reads += 1;
+        return {
+          account_id: '',
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          content_version: 1,
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setDisplayName('Maria');
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary account reload keeps the account when the account id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          content_version: 1,
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        };
+      },
+      async getAccount() {
+        reads += 1;
+        return {
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          content_version: 1,
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setDisplayName('Maria');
+  const done = await shell.signIn();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Member prayer account/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary account reload refuses an empty account subject', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          account_subject: 'member-aaaaaaaa',
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          content_version: 1,
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        };
+      },
+      async getAccount() {
+        reads += 1;
+        return {
+          account_id: 'rosary-acc-aaaaaaaa',
+          account_subject: '',
+          display_name: 'Maria',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          preferred_language: 'en',
+          content_version: 1,
+          storefront_inferred: false,
+          hardware: false,
+          illuminated: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setDisplayName('Maria');
+  const signed = shell.signIn();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await signed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary account reload refuses a different account', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   let reads = 0;

@@ -723,7 +723,13 @@ export function createRosaryShell({session, client} = {}) {
           if (created.account_id && account?.account_id && account.account_id !== created.account_id) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
+          if (created.account_id != null && account?.account_id != null && account.account_id !== created.account_id) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
           if (created.account_subject && account?.account_subject && account.account_subject !== created.account_subject) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (created.account_subject != null && account?.account_subject != null && account.account_subject !== created.account_subject) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
           route = account.account_id ? 'account' : 'home';

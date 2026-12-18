@@ -81127,6 +81127,52 @@ test('Offertory post subscribe refuses a different post', async () => {
   assert.equal(reads, 0);
 });
 
+test('Offertory post reload refuses an empty post', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async subscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: true, canceled: false, post_type: 'ANNOUNCEMENT', live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {post_id: '', subscribed: true, canceled: false, post_type: 'ANNOUNCEMENT', live_email: false, charged: false};
+      }
+    }
+  });
+  const saved = shell.subscribePost('post-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 1);
+});
+
+test('Offertory post reload keeps the announcement when the post is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async subscribePost() {
+        return {post_id: 'post-aaaaaaaa', subscribed: true, canceled: false, post_type: 'ANNOUNCEMENT', live_email: false, charged: false};
+      },
+      async getPost() {
+        reads += 1;
+        return {subscribed: true, canceled: false, post_type: 'ANNOUNCEMENT', live_email: false, charged: false};
+      }
+    }
+  });
+  const done = await shell.subscribePost('post-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Subscribed in-app/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory post reload refuses a different post', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

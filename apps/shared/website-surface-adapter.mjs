@@ -7572,6 +7572,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.offer_sent || payload.live_email) {
       throw new Error('Native app refused website clergy offers.');
     }
+    if (payload.offer_sent === '') {
+      throw new Error('Native app refused website clergy offers.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website clergy offers.');
+    }
+    const clergyOfferItems = Array.isArray(payload.items) ? payload.items : [];
+    if (clergyOfferItems.some((item) => item?.offer_sent || item?.live_email)) {
+      throw new Error('Native app refused website clergy offers.');
+    }
+    if (clergyOfferItems.some((item) => item?.offer_sent === '')) {
+      throw new Error('Native app refused website clergy offers.');
+    }
+    if (clergyOfferItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website clergy offers.');
+    }
     return {route: 'website-clergy-offers', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-contractor-customizations') {

@@ -13694,6 +13694,81 @@ test('Rosary canon law flags keeps the overlay when the closed flags are false',
   assert.match(done.status, /Canon law flags stay on the website Worker/i);
 });
 
+function clergyOfferRow(overrides = {}, omit = []) {
+  const row = {
+    offer_id: 'offer-aaaaaaaa',
+    offer_sent: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function clergyOfferPayload(overrides = {}, omit = [], item = clergyOfferRow()) {
+  const row = {
+    items: item ? [item] : [],
+    offer_sent: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function clergyOfferCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectClergyOffers() { return payload; }
+    }
+  });
+  return shell.openClergyOffers();
+}
+
+const clergyOfferFlags = [
+  ['offer_sent', 'offer'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of clergyOfferFlags) {
+  test(`Rosary clergy offers refuses an empty ${label} flag`, async () => {
+    const done = await clergyOfferCase(clergyOfferPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website clergy offers/i);
+  });
+  test(`Rosary clergy offers keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await clergyOfferCase(clergyOfferPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Clergy offers stay on the website Worker/i);
+  });
+  test(`Rosary clergy offers refuses an empty ${label} flag on an offer row`, async () => {
+    const done = await clergyOfferCase(clergyOfferPayload({}, [], clergyOfferRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website clergy offers/i);
+  });
+  test(`Rosary clergy offers keeps the overlay when an offer row ${label} flag is omitted`, async () => {
+    const done = await clergyOfferCase(clergyOfferPayload({}, [], clergyOfferRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Clergy offers stay on the website Worker/i);
+  });
+}
+
+test('Rosary clergy offers keeps the overlay when the closed flags are false', async () => {
+  const done = await clergyOfferCase(clergyOfferPayload({
+    offer_sent: false,
+    live_email: false
+  }, [], clergyOfferRow({
+    offer_sent: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Clergy offers stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

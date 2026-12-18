@@ -17589,6 +17589,96 @@ test('Rosary tribunal events keeps the overlay when the closed flags are false',
   assert.match(done.status, /Tribunal events stay on the website Worker/i);
 });
 
+function vaultIpRecordRow(overrides = {}, omit = []) {
+  const row = {
+    record_id: 'record-aaaaaaaa',
+    record_listed: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function vaultIpRecordPayload(overrides = {}, omit = [], item = vaultIpRecordRow()) {
+  const row = {
+    items: item ? [item] : [],
+    record_listed: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function vaultIpRecordCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVaultIpRecords() { return payload; }
+    }
+  });
+  return shell.openVaultIpRecords();
+}
+
+const vaultIpRecordFlags = [
+  ['record_listed', 'record'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of vaultIpRecordFlags) {
+  test(`Rosary vault IP records refuses an empty ${label} flag`, async () => {
+    const done = await vaultIpRecordCase(vaultIpRecordPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vault IP records/i);
+  });
+  test(`Rosary vault IP records keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await vaultIpRecordCase(vaultIpRecordPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vault IP records stay on the website Worker/i);
+  });
+  test(`Rosary vault IP records refuses an empty ${label} flag on a record row`, async () => {
+    const done = await vaultIpRecordCase(vaultIpRecordPayload({}, [], vaultIpRecordRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website vault IP records/i);
+  });
+  test(`Rosary vault IP records keeps the overlay when a record row ${label} flag is omitted`, async () => {
+    const done = await vaultIpRecordCase(vaultIpRecordPayload({}, [], vaultIpRecordRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Vault IP records stay on the website Worker/i);
+  });
+}
+
+test('Rosary vault IP records keeps the overlay when the closed flags are false', async () => {
+  const done = await vaultIpRecordCase(vaultIpRecordPayload({
+    record_listed: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], vaultIpRecordRow({
+    record_listed: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Vault IP records stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

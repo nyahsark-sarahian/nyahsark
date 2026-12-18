@@ -9059,6 +9059,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.record_listed || payload.file_bytes_stored || payload.upload_accepted || payload.bytes_downloaded || payload.live_email) {
       throw new Error('Native app refused website vault IP records.');
     }
+    if (payload.record_listed === '') {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    const vaultIpRecordItems = Array.isArray(payload.items) ? payload.items : [];
+    if (vaultIpRecordItems.some((item) => item?.record_listed || item?.file_bytes_stored || item?.upload_accepted || item?.bytes_downloaded || item?.live_email)) {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    if (vaultIpRecordItems.some((item) => item?.record_listed === '')) {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    if (vaultIpRecordItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    if (vaultIpRecordItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    if (vaultIpRecordItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website vault IP records.');
+    }
+    if (vaultIpRecordItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website vault IP records.');
+    }
     return {route: 'website-vault-ip-records', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-vocation-communities') {

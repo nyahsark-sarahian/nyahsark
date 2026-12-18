@@ -4356,6 +4356,69 @@ for (const [key, label] of websiteMemberFlags) {
   });
 }
 
+function passwordChangeRow(overrides = {}, omit = []) {
+  const row = {
+    request_id: 'password-aaaaaaaa',
+    password_changed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function passwordChangePayload(overrides = {}, omit = [], item = passwordChangeRow()) {
+  const row = {
+    items: item ? [item] : [],
+    password_changed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function passwordChangeCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectPasswordChange() { return payload; }
+    }
+  });
+  return shell.openPasswordChange();
+}
+
+const passwordChangeFlags = [
+  ['password_changed', 'password'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of passwordChangeFlags) {
+  test(`Rosary password change refuses an empty ${label} flag`, async () => {
+    const done = await passwordChangeCase(passwordChangePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website password change/i);
+  });
+  test(`Rosary password change keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await passwordChangeCase(passwordChangePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Password change stays on the website Worker/i);
+  });
+  test(`Rosary password change refuses an empty ${label} flag on a change row`, async () => {
+    const done = await passwordChangeCase(passwordChangePayload({}, [], passwordChangeRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website password change/i);
+  });
+  test(`Rosary password change keeps the overlay when a change row ${label} flag is omitted`, async () => {
+    const done = await passwordChangeCase(passwordChangePayload({}, [], passwordChangeRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Password change stays on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

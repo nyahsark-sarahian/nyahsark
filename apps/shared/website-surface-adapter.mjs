@@ -4114,6 +4114,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.password_changed || payload.live_email) {
       throw new Error('Native app refused website password change.');
     }
+    if (payload.password_changed === '') {
+      throw new Error('Native app refused website password change.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website password change.');
+    }
+    const passwordItems = Array.isArray(payload.items) ? payload.items : [];
+    if (passwordItems.some((item) => item?.password_changed || item?.live_email)) {
+      throw new Error('Native app refused website password change.');
+    }
+    if (passwordItems.some((item) => item?.password_changed === '')) {
+      throw new Error('Native app refused website password change.');
+    }
+    if (passwordItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website password change.');
+    }
     return {route: 'website-password', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-healthcare') {

@@ -998,6 +998,7 @@ import {
   startPrivateRosaryPrayerSession
 } from './rosary-prayer-service.js';
 import {listParishServiceCategories} from './parish-assistance-category-service.js';
+import {listTravelVisits} from './offertory-travel-service.js';
 import {createParishAssistanceDelegation} from './parish-assistance-taxonomy-intake-service.js';
 import {reviewMyWorksVolunteerEligibility} from './myworks-volunteer-review-service.js';
 import {
@@ -1100,6 +1101,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/offertory/home-parish/command',
   '/api/app/offertory/donation-intents/command',
   '/api/app/offertory/memorial-gifts/command',
+  '/api/app/offertory/travel-visits/open',
   '/api/app/offertory/travel-visits/command',
   '/api/app/offertory/travel-visits/remove/command',
   '/api/app/offertory/support/cases/command',
@@ -2648,6 +2650,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/offertory/home-parish/command',
   '/api/app/offertory/donation-intents/command',
   '/api/app/offertory/memorial-gifts/command',
+  '/api/app/offertory/travel-visits/open',
   '/api/app/offertory/travel-visits/command',
   '/api/app/offertory/travel-visits/remove/command',
   '/api/app/offertory/support/cases/command',
@@ -5523,6 +5526,58 @@ async function dispatchMember(request, env, url) {
       photo_attached: false,
       identity_verified: false,
       theology_decided: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/offertory/travel-visits/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['ACTIVE', 'REMOVED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listTravelVisits(env.DB, {}, {subject: principal.subject, ownerSubject: principal.subject});
+    const items = (listed.items || [])
+      .filter((item) => !status || item.status === status)
+      .map((item) => ({
+        status: item.status,
+        visitor_kind: item.visitor_kind,
+        visit_country_code: item.visit_country_code,
+        visited_on: item.visited_on,
+        grants_staff_access: false,
+        faith_scope: item.faith_scope,
+        public: false,
+        file_uploaded: false,
+        faith_inferred: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        live_email_sent: false,
+        payment_executed: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      grants_staff_access: false,
+      faith_scope: 'CATHOLIC',
+      faith_inferred: false,
+      live_email_sent: false,
+      payment_executed: false,
+      emergency_dispatch: false
     }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/offertory/travel-visits/command') {

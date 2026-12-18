@@ -28,6 +28,19 @@
     <p>This is a Catholic parish-giving and pastoral-services entry. It is not a Jewish service, not merchandise checkout, and not part of Inclusive Artisan wages.</p>
     <p>Directory records show their verification source and date. Unverified or suspended parishes are labeled honestly. Giving eligibility is separate from directory listing.</p>
     <p><a href="/offertory/give/">Anonymous gift</a> · <a href="/offertory/confirmation/">Confirmation</a> · <a href="/offertory/statements/">Annual statement</a> · <a href="/offertory/announcements/">Announcements</a> · <a href="/offertory/calendar/">Calendar</a> · <a href="/offertory/schedules/">Mass and confession</a></p>
+    <form id="travel-visit-open-read-form" class="panel">
+      <h2>List visible travel visits</h2>
+      <p>Owner only. Lists this account's stored visits. The parish, the note, and the visitor stay hidden. Staff access stays off. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="REMOVED">Removed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List travel visits</button>
+      <p id="travel-visit-open-status" role="status"></p>
+    </form>
     <form id="parish-search" class="catalog-filters" dir="ltr" action="/offertory/" method="get">
       <label>Parish or city
         <input type="search" name="q" maxlength="80" autocomplete="off">

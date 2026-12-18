@@ -19,6 +19,8 @@ import {
 } from '../src/storefront-customer-order-service.js';
 import {createArtisanArtifact} from '../src/artisan-catalog-bridge-service.js';
 import {createParishServiceCategory} from '../src/parish-assistance-category-service.js';
+import {createOffertoryParish} from '../src/offertory-parish-service.js';
+import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {
   buildCheckoutContext,
   upsertCheckoutShippingOption,
@@ -54804,4 +54806,84 @@ test('recorded service category is listed after the category', async () => {
   const listed = await call(env, '/api/app/parish-assistance/categories', {token: ownerToken});
   assert.equal(listed.response.status, 200);
   assert.equal(JSON.stringify(listed.payload).includes('Recorded service category'), true);
+});
+
+test('recorded travel visit is listed after the visit', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'travel-open-buyer', role: 'BUYER', prefix: 'tvis-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const visitTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM offertory_travel_visits'
+  ).first())?.n || 0);
+  assert.equal(await visitTotal(), 0);
+  const empty = await call(env, '/api/app/offertory/travel-visits/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/travel-visits/open', {token: buyer.token})).response.status, 403);
+  const parish = await createOffertoryParish(env.DB, {
+    requestId: 'tpar-open-http1',
+    publicSlug: 'recorded-travel',
+    displayName: 'Recorded travel parish',
+    city: 'Dublin',
+    region: 'Leinster',
+    countryCode: 'IE',
+    directoryStatus: 'DIRECTORY_VERIFIED',
+    sourceLabel: 'Recorded directory',
+    sourceAsOf: 1734480000
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(parish.directory_status, 'DIRECTORY_VERIFIED');
+  const created = await recordTravelVisit(env.DB, {
+    requestId: 'tvis-open-http1',
+    parishId: parish.parish_id,
+    visitedOn: '2026-12-01',
+    note: 'Recorded parish visit'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'ACTIVE');
+  assert.equal(await visitTotal(), 1);
+  assert.equal((await recordTravelVisit(env.DB, {
+    requestId: 'tvis-buyer-art1',
+    parishId: parish.parish_id,
+    visitedOn: '2026-12-02',
+    note: 'Buyer parish visit'
+  }, {subject: buyerSubject})).status, 'ACTIVE');
+  const open = await call(env, '/api/app/offertory/travel-visits/open?status=ACTIVE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'ACTIVE');
+  assert.equal(open.payload.items[0].visitor_kind, 'ACCOUNT');
+  assert.equal(open.payload.items[0].visit_country_code, 'IE');
+  assert.equal(open.payload.items[0].visited_on, '2026-12-01');
+  assert.equal(open.payload.items[0].grants_staff_access, false);
+  assert.equal(open.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.visit_id), false);
+  assert.equal(hidden.includes('offertory-tvisit-'), false);
+  assert.equal(hidden.includes(parish.parish_id), false);
+  assert.equal(hidden.includes('recorded-travel'), false);
+  assert.equal(hidden.includes('Recorded travel parish'), false);
+  assert.equal(hidden.includes('Recorded parish visit'), false);
+  assert.equal(hidden.includes('Buyer parish visit'), false);
+  assert.equal(hidden.includes('2026-12-02'), false);
+  assert.equal(hidden.includes('does not constitute legal advice'), false);
+  const stored = await env.DB.prepare(
+    'SELECT note FROM offertory_travel_visits WHERE id=?'
+  ).bind(created.visit_id).first();
+  assert.equal(stored.note, 'Recorded parish visit');
+  const removed = await call(env, '/api/app/offertory/travel-visits/open?status=REMOVED', {token: ownerToken});
+  assert.equal(removed.response.status, 200);
+  assert.equal(removed.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/offertory/travel-visits/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/travel-visits/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/offertory/travel-visits/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/offertory/travel-visits/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

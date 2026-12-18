@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../app/journey.js';
 
+document.getElementById('travel-visit-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const visitForm = event.currentTarget;
+  const button = visitForm.querySelector('button[type="submit"]');
+  const visitStatus = document.getElementById('travel-visit-open-status');
+  button.disabled = true;
+  try {
+    const selected = visitForm.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/offertory/travel-visits/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (visitStatus) {
+      visitStatus.textContent = response.ok
+        ? 'Stored travel visits listed. The parish and the note stay hidden.'
+        : (payload?.error || 'Stored travel visits could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 const params = new URLSearchParams(location.search);
 const form = document.querySelector('#parish-search');
 const status = document.querySelector('#parish-status');

@@ -8722,6 +8722,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.custodian_assigned || payload.live_email) {
       throw new Error('Native app refused website sacramental custodians.');
     }
+    if (payload.custodian_assigned === '') {
+      throw new Error('Native app refused website sacramental custodians.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website sacramental custodians.');
+    }
+    const sacramentalCustodianItems = Array.isArray(payload.items) ? payload.items : [];
+    if (sacramentalCustodianItems.some((item) => item?.custodian_assigned || item?.live_email)) {
+      throw new Error('Native app refused website sacramental custodians.');
+    }
+    if (sacramentalCustodianItems.some((item) => item?.custodian_assigned === '')) {
+      throw new Error('Native app refused website sacramental custodians.');
+    }
+    if (sacramentalCustodianItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website sacramental custodians.');
+    }
     return {route: 'website-sacramental-custodians', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-sacramental-offers') {

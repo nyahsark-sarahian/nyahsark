@@ -16729,6 +16729,81 @@ test('Rosary parish status events keeps the overlay when the closed flags are fa
   assert.match(done.status, /Parish status events stay on the website Worker/i);
 });
 
+function sacramentalCustodianRow(overrides = {}, omit = []) {
+  const row = {
+    custodian_id: 'custodian-aaaaaaaa',
+    custodian_assigned: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function sacramentalCustodianPayload(overrides = {}, omit = [], item = sacramentalCustodianRow()) {
+  const row = {
+    items: item ? [item] : [],
+    custodian_assigned: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function sacramentalCustodianCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectSacramentalCustodians() { return payload; }
+    }
+  });
+  return shell.openSacramentalCustodians();
+}
+
+const sacramentalCustodianFlags = [
+  ['custodian_assigned', 'custodian'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of sacramentalCustodianFlags) {
+  test(`Rosary sacramental custodians refuses an empty ${label} flag`, async () => {
+    const done = await sacramentalCustodianCase(sacramentalCustodianPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacramental custodians/i);
+  });
+  test(`Rosary sacramental custodians keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await sacramentalCustodianCase(sacramentalCustodianPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacramental custodians stay on the website Worker/i);
+  });
+  test(`Rosary sacramental custodians refuses an empty ${label} flag on a custodian row`, async () => {
+    const done = await sacramentalCustodianCase(sacramentalCustodianPayload({}, [], sacramentalCustodianRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website sacramental custodians/i);
+  });
+  test(`Rosary sacramental custodians keeps the overlay when a custodian row ${label} flag is omitted`, async () => {
+    const done = await sacramentalCustodianCase(sacramentalCustodianPayload({}, [], sacramentalCustodianRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Sacramental custodians stay on the website Worker/i);
+  });
+}
+
+test('Rosary sacramental custodians keeps the overlay when the closed flags are false', async () => {
+  const done = await sacramentalCustodianCase(sacramentalCustodianPayload({
+    custodian_assigned: false,
+    live_email: false
+  }, [], sacramentalCustodianRow({
+    custodian_assigned: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Sacramental custodians stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

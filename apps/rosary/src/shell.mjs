@@ -2065,12 +2065,18 @@ export function createRosaryShell({session, client} = {}) {
           if (joinedRow?.session_id && joinedRow.session_id !== sessionId) {
             throw new Error('Rosary app refused a hardware or enumeration claim.');
           }
+          if (joinedRow?.session_id != null && joinedRow.session_id !== sessionId) {
+            throw new Error('Rosary app refused a hardware or enumeration claim.');
+          }
           if (!joinedLiveIds.includes(sessionId)) joinedLiveIds = [...joinedLiveIds, sessionId];
         }
         const payload = rejectLiveListItem(rejectLiveShape(rejectLiveWrite(await client.listLiveSessions())), sessionId, {status: 'LIVE', participation: 'JOINED'});
         liveSessions = Array.isArray(payload.items) ? payload.items : [];
         const listedLive = liveSessions.find((item) => item?.session_id === sessionId);
         if (joinedRow?.mystery_set && listedLive?.mystery_set && listedLive.mystery_set !== joinedRow.mystery_set) {
+          throw new Error('Rosary app refused a hardware or enumeration claim.');
+        }
+        if (joinedRow?.mystery_set != null && listedLive?.mystery_set != null && listedLive.mystery_set !== joinedRow.mystery_set) {
           throw new Error('Rosary app refused a hardware or enumeration claim.');
         }
         if (joinedRow?.title && listedLive?.title && listedLive.title !== joinedRow.title) {

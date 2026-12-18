@@ -5146,6 +5146,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.inquiry_sent || payload.live_email) {
       throw new Error('Native app refused website charity programs.');
     }
+    if (payload.inquiry_sent === '') {
+      throw new Error('Native app refused website charity programs.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website charity programs.');
+    }
+    const charityProgramItems = Array.isArray(payload.items) ? payload.items : [];
+    if (charityProgramItems.some((item) => item?.inquiry_sent || item?.live_email)) {
+      throw new Error('Native app refused website charity programs.');
+    }
+    if (charityProgramItems.some((item) => item?.inquiry_sent === '')) {
+      throw new Error('Native app refused website charity programs.');
+    }
+    if (charityProgramItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website charity programs.');
+    }
     return {route: 'website-charity-programs', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-accessibility-facts') {

@@ -7665,6 +7665,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.appeal_sent || payload.accommodation_promised || payload.live_email) {
       throw new Error('Native app refused website disability appeals.');
     }
+    if (payload.appeal_sent === '') {
+      throw new Error('Native app refused website disability appeals.');
+    }
+    if (payload.accommodation_promised === '') {
+      throw new Error('Native app refused website disability appeals.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website disability appeals.');
+    }
+    const disabilityAppealItems = Array.isArray(payload.items) ? payload.items : [];
+    if (disabilityAppealItems.some((item) => item?.appeal_sent || item?.accommodation_promised || item?.live_email)) {
+      throw new Error('Native app refused website disability appeals.');
+    }
+    if (disabilityAppealItems.some((item) => item?.appeal_sent === '')) {
+      throw new Error('Native app refused website disability appeals.');
+    }
+    if (disabilityAppealItems.some((item) => item?.accommodation_promised === '')) {
+      throw new Error('Native app refused website disability appeals.');
+    }
+    if (disabilityAppealItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website disability appeals.');
+    }
     return {route: 'website-disability-appeals', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-ecumenical-reviews') {

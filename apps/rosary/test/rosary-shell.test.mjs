@@ -13939,6 +13939,86 @@ test('Rosary curial matters keeps the overlay when the closed flags are false', 
   assert.match(done.status, /Curial matters stay on the website Worker/i);
 });
 
+function disabilityAppealRow(overrides = {}, omit = []) {
+  const row = {
+    appeal_id: 'appeal-aaaaaaaa',
+    appeal_sent: false,
+    accommodation_promised: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function disabilityAppealPayload(overrides = {}, omit = [], item = disabilityAppealRow()) {
+  const row = {
+    items: item ? [item] : [],
+    appeal_sent: false,
+    accommodation_promised: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function disabilityAppealCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectDisabilityAppeals() { return payload; }
+    }
+  });
+  return shell.openDisabilityAppeals();
+}
+
+const disabilityAppealFlags = [
+  ['appeal_sent', 'appeal'],
+  ['accommodation_promised', 'accommodation'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of disabilityAppealFlags) {
+  test(`Rosary disability appeals refuses an empty ${label} flag`, async () => {
+    const done = await disabilityAppealCase(disabilityAppealPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website disability appeals/i);
+  });
+  test(`Rosary disability appeals keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await disabilityAppealCase(disabilityAppealPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Disability appeals stay on the website Worker/i);
+  });
+  test(`Rosary disability appeals refuses an empty ${label} flag on an appeal row`, async () => {
+    const done = await disabilityAppealCase(disabilityAppealPayload({}, [], disabilityAppealRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website disability appeals/i);
+  });
+  test(`Rosary disability appeals keeps the overlay when an appeal row ${label} flag is omitted`, async () => {
+    const done = await disabilityAppealCase(disabilityAppealPayload({}, [], disabilityAppealRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Disability appeals stay on the website Worker/i);
+  });
+}
+
+test('Rosary disability appeals keeps the overlay when the closed flags are false', async () => {
+  const done = await disabilityAppealCase(disabilityAppealPayload({
+    appeal_sent: false,
+    accommodation_promised: false,
+    live_email: false
+  }, [], disabilityAppealRow({
+    appeal_sent: false,
+    accommodation_promised: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Disability appeals stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -1470,6 +1470,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /benefits-list/);
   assert.match(artisan, /benefits-open-read-form/);
   assert.match(artisan, /benefits-recorded-read-form/);
+  assert.match(artisan, /participant-open-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/participants\/open/);
   assert.match(artisan, /video-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/videos\/open/);
   assert.match(artisan, /video-recorded-read-form/);
@@ -4971,6 +4973,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(artisanGrantRecord.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/videos/grants/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=avgr-http01');
+  const participantOpen = await proxyPublicRequest(request('/api/app/artisan/participants/open?status=PRIVATE'), env);
+  assert.equal(participantOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/participants/open');
+  assert.equal(new URL(observed.url).search, '?status=PRIVATE');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/participants/open?foo=1'), env)).status, 404);
   const videoOpen = await proxyPublicRequest(request('/api/app/artisan/videos/open?status=PUBLISHED'), env);
   assert.equal(videoOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/videos/open');

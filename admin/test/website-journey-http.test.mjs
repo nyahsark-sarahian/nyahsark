@@ -55791,3 +55791,63 @@ test('recorded Rosary account is listed after the account', async () => {
   assert.equal((await call(env, '/api/app/rosary/accounts/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/rosary/accounts/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });
+
+test('recorded artisan profile is listed after the profile', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'profile-open-buyer', role: 'BUYER', prefix: 'profile-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const profileTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM artisan_participants'
+  ).first())?.n || 0);
+  assert.equal(await profileTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/participants/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.public_profile, false);
+  assert.equal(empty.payload.live_contact, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/participants/open', {token: buyer.token})).response.status, 403);
+  const created = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'aprt-open-http1',
+    displayName: 'Owner artisan profile',
+    communicationPreference: 'assisted',
+    accountSubject: ownerSubject
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.privacy_level, 'PRIVATE');
+  assert.equal(await profileTotal(), 1);
+  const open = await call(env, '/api/app/artisan/participants/open?status=PRIVATE', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].privacy_level, 'PRIVATE');
+  assert.equal(open.payload.items[0].public_profile, false);
+  assert.equal(open.payload.items[0].live_contact, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.participant_id), false);
+  assert.equal(hidden.includes('artisan-person-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('Owner artisan profile'), false);
+  assert.equal(hidden.includes('assisted'), false);
+  const stored = await env.DB.prepare(
+    'SELECT account_subject, display_name, communication_preference, privacy_level FROM artisan_participants WHERE id=?'
+  ).bind(created.participant_id).first();
+  assert.equal(stored.account_subject, ownerSubject);
+  assert.equal(stored.display_name, 'Owner artisan profile');
+  assert.equal(stored.communication_preference, 'assisted');
+  assert.equal(stored.privacy_level, 'PRIVATE');
+  const consent = await call(env, '/api/app/artisan/participants/open?status=CONSENT_REQUIRED', {token: ownerToken});
+  assert.equal(consent.response.status, 200);
+  assert.equal(consent.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/participants/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/participants/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/participants/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/participants/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});

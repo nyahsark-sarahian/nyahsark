@@ -1154,6 +1154,27 @@ document.getElementById('video-grant-recorded-read-form')?.addEventListener('sub
   }
 });
 
+document.getElementById('participant-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const profileStatus = document.getElementById('participant-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.namedItem('status').value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/participants/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (profileStatus) {
+      profileStatus.textContent = response.ok
+        ? 'Stored artisan profiles listed. The name and the person stay hidden. The profile stays private.'
+        : (payload?.error || 'Stored artisan profiles could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('video-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

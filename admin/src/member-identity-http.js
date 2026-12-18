@@ -11,6 +11,7 @@ import {publishArtisanInstructionalVideo} from './artisan-video-progress-service
 import {grantArtisanVideoAccess} from './artisan-video-progress-service.js';
 import {listArtisanInstructionalVideos} from './artisan-video-progress-service.js';
 import {listArtisanVideoAccessGrants} from './artisan-video-progress-service.js';
+import {listArtisanParticipantProfiles} from './artisan-participant-service.js';
 import {createFamilySpace} from './family-invitation-service.js';
 import {listFamilyArchiveRecords} from './family-archive-service.js';
 import {listFamilyCalendarEvents} from './family-calendar-service.js';
@@ -1616,6 +1617,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/artisan/videos/grants/recorded',
   '/api/app/artisan/videos/grants/command',
   '/api/app/artisan/videos/grants/open',
+  '/api/app/artisan/participants/open',
   '/api/app/artisan/benefit',
   '/api/app/artisan/benefits/referrals',
   '/api/app/artisan/benefits/referrals/open',
@@ -3093,6 +3095,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/artisan/videos/grants/recorded',
   '/api/app/artisan/videos/grants/command',
   '/api/app/artisan/videos/grants/open',
+  '/api/app/artisan/participants/open',
   '/api/app/artisan/benefit',
   '/api/app/artisan/benefits/referrals',
   '/api/app/artisan/benefits/referrals/open',
@@ -28600,6 +28603,58 @@ async function dispatchMember(request, env, url) {
       storefrontKey: body.storefront_key || body.storefront
     });
     return publicJson(result, result.idempotent ? 200 : 201);
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/artisan/participants/open') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['status', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    const states = new Set(['PRIVATE', 'CONSENT_REQUIRED']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const status = url.searchParams.get('status');
+    if (url.searchParams.getAll('status').length > 1) throw new HttpError(404, 'Not found');
+    if (status && !states.has(status)) throw new HttpError(400, 'Status is invalid');
+    const listed = await listArtisanParticipantProfiles(env.DB, {
+      subject: principal.subject,
+      ownerSubject: principal.subject
+    });
+    const items = (listed.items || [])
+      .filter((item) => !status || item.privacy_level === status)
+      .map((item) => ({
+        privacy_level: item.privacy_level,
+        public_profile: false,
+        live_contact: false,
+        public: false,
+        file_uploaded: false,
+        teaching_authority: false,
+        autonomous_theology: false,
+        hebrew_invented: false,
+        kyc_live: false,
+        emergency_dispatch: false,
+        payment_executed: false,
+        live_email_sent: false,
+        faith_inferred: false
+      }));
+    return publicJson({
+      items,
+      identity_verification: {enabled: false, status: 'DISABLED'},
+      public_profile: false,
+      live_contact: false,
+      payment_executed: false,
+      live_email_sent: false,
+      faith_inferred: false,
+      emergency_dispatch: false
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/artisan/videos/grants/open') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

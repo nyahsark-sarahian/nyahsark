@@ -1135,6 +1135,19 @@
       <button class="button" type="submit">Read recorded grant</button>
       <p id="video-grant-recorded-status" role="status"></p>
     </form>
+    <form id="participant-open-read-form" class="panel">
+      <h2>List visible artisan profiles</h2>
+      <p>Owner only. Lists stored artisan profiles. The name, the person, and the contact preference stay hidden. The profile stays private. Live contact stays off. Payments stay off.</p>
+      <label>Privacy
+        <select name="status">
+          <option value="">Any stored privacy</option>
+          <option value="PRIVATE">Private</option>
+          <option value="CONSENT_REQUIRED">Consent required</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List artisan profiles</button>
+      <p id="participant-open-status" role="status"></p>
+    </form>
     <form id="video-open-read-form" class="panel">
       <h2>List visible instructional videos</h2>
       <p>Owner only. Lists stored instructional videos. The title, the caption, the ability label, and the object key stay hidden. The object stays private. Payments stay off.</p>

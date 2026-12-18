@@ -97,3 +97,30 @@ export async function createArtisanParticipantProfile(database, input, actor) {
   if (!HASH_PATTERN.test(contentHash)) throw new HttpError(503, 'Artisan profile is temporarily unavailable');
   return {...result, idempotent: false};
 }
+
+export async function listArtisanParticipantProfiles(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan profile is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,account_subject,display_name,preferred_language,communication_preference,privacy_level
+     FROM artisan_participants
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    public_profile: false,
+    live_contact: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      participant_id: row.id,
+      account_subject: row.account_subject,
+      display_name: row.display_name,
+      preferred_language: row.preferred_language,
+      communication_preference: row.communication_preference,
+      privacy_level: row.privacy_level,
+      public_profile: false,
+      live_contact: false
+    }))
+  };
+}

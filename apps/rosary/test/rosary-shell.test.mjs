@@ -15120,6 +15120,96 @@ test('Rosary evangelization questions keeps the overlay when the closed flags ar
   assert.match(done.status, /Evangelization questions stay on the website Worker/i);
 });
 
+function familyMemoryRow(overrides = {}, omit = []) {
+  const row = {
+    memory_id: 'memory-aaaaaaaa',
+    memory_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyMemoryPayload(overrides = {}, omit = [], item = familyMemoryRow()) {
+  const row = {
+    items: item ? [item] : [],
+    memory_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyMemoryCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyMemories() { return payload; }
+    }
+  });
+  return shell.openFamilyMemories();
+}
+
+const familyMemoryFlags = [
+  ['memory_published', 'memory'],
+  ['file_bytes_stored', 'bytes'],
+  ['upload_accepted', 'upload'],
+  ['bytes_downloaded', 'download'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyMemoryFlags) {
+  test(`Rosary family memories refuses an empty ${label} flag`, async () => {
+    const done = await familyMemoryCase(familyMemoryPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family memories/i);
+  });
+  test(`Rosary family memories keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyMemoryCase(familyMemoryPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family memories stay on the website Worker/i);
+  });
+  test(`Rosary family memories refuses an empty ${label} flag on a memory row`, async () => {
+    const done = await familyMemoryCase(familyMemoryPayload({}, [], familyMemoryRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family memories/i);
+  });
+  test(`Rosary family memories keeps the overlay when a memory row ${label} flag is omitted`, async () => {
+    const done = await familyMemoryCase(familyMemoryPayload({}, [], familyMemoryRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family memories stay on the website Worker/i);
+  });
+}
+
+test('Rosary family memories keeps the overlay when the closed flags are false', async () => {
+  const done = await familyMemoryCase(familyMemoryPayload({
+    memory_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  }, [], familyMemoryRow({
+    memory_published: false,
+    file_bytes_stored: 0,
+    upload_accepted: false,
+    bytes_downloaded: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Family memories stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

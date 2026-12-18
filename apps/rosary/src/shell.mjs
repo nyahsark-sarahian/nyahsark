@@ -226,7 +226,7 @@ function rejectLiveWrite(row) {
   return row;
 }
 
-function rejectLiveShape(row, expected = {}) {
+export function rejectLiveShape(row, expected = {}) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }
@@ -239,6 +239,9 @@ function rejectLiveShape(row, expected = {}) {
   if (expected.status && row?.status != null && row.status !== expected.status) {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }
+  if (expected.status != null && row?.status != null && row.status !== expected.status) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
   if (expected.statuses && row?.status && !expected.statuses.includes(row.status)) {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }
@@ -249,6 +252,9 @@ function rejectLiveShape(row, expected = {}) {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }
   if (expected.mystery && row?.mystery_set != null && row.mystery_set !== expected.mystery) {
+    throw new Error('Rosary app refused a hardware or enumeration claim.');
+  }
+  if (expected.mystery != null && row?.mystery_set != null && row.mystery_set !== expected.mystery) {
     throw new Error('Rosary app refused a hardware or enumeration claim.');
   }
   if (expected.participation && row?.participation_status && row.participation_status !== expected.participation) {

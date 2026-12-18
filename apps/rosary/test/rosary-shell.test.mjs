@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createLocalSession, memoryStorage} from '../../shared/session.mjs';
 import {createLocalNativeApi} from '../../shared/dev-api.mjs';
 import {createRosaryApi} from '../src/client.mjs';
-import {createRosaryShell, describeBead, rejectPrayerShape, TOTAL_BEADS} from '../src/shell.mjs';
+import {createRosaryShell, describeBead, rejectLiveShape, rejectPrayerShape, TOTAL_BEADS} from '../src/shell.mjs';
 import {
   artisanPortfolioClosed,
   artisanRecognitionClosed,
@@ -27235,6 +27235,41 @@ test('Rosary prayer shape keeps the row when the expected status is omitted', ()
     {}
   );
   assert.equal(done.phase, 'success');
+});
+
+function liveShapePhase(row, expected) {
+  try {
+    rejectLiveShape(row, expected);
+    return {phase: 'success'};
+  } catch (error) {
+    return {phase: 'error', error: error.message};
+  }
+}
+
+test('Rosary live shape refuses an empty expected status', () => {
+  const done = liveShapePhase(
+    {status: 'LIVE', mystery_set: 'JOYFUL', faith_scope: 'CATHOLIC'},
+    {status: ''}
+  );
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /enumeration/i);
+});
+
+test('Rosary live shape keeps the row when the expected status is omitted', () => {
+  const done = liveShapePhase(
+    {status: 'LIVE', mystery_set: 'JOYFUL', faith_scope: 'CATHOLIC'},
+    {}
+  );
+  assert.equal(done.phase, 'success');
+});
+
+test('Rosary live shape refuses an empty expected mystery', () => {
+  const done = liveShapePhase(
+    {status: 'LIVE', mystery_set: 'JOYFUL', faith_scope: 'CATHOLIC'},
+    {mystery: ''}
+  );
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /enumeration/i);
 });
 
 test('Rosary prayer shape refuses an empty expected mystery', () => {

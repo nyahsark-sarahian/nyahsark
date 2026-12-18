@@ -35889,6 +35889,24 @@ test('recorded toolkit support request is read after the request POST', async ()
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/open?status=SUBMITTED&status=REVIEWING', {token: login.payload.token})).response.status, 404);
+  const emptySupportOpen = await call(env, '/api/app/support-toolkit/requests/open', {token: login.payload.token});
+  assert.equal(emptySupportOpen.response.status, 200);
+  assert.equal(emptySupportOpen.payload.items.length, 0);
+  assert.equal(emptySupportOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptySupportOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptySupportOpen.payload.faith_inferred, false);
+  assert.equal(emptySupportOpen.payload.live_email_sent, false);
+  assert.equal(emptySupportOpen.payload.payment_executed, false);
+  assert.equal(emptySupportOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(await supportTotal(), 0);
   const buyerPost = await call(env, '/api/app/support-toolkit/requests', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -35955,6 +35973,29 @@ test('recorded toolkit support request is read after the request POST', async ()
   assert.equal(command.payload.safety_guaranteed, false);
   assert.equal(command.payload.anonymity_promised, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox need'), false);
+  const supportOpen = await call(env, '/api/app/support-toolkit/requests/open?status=SUBMITTED', {token: login.payload.token});
+  assert.equal(supportOpen.response.status, 200);
+  assert.equal(supportOpen.payload.items.length, 1);
+  assert.equal(supportOpen.payload.items.every((item) => item.status === 'SUBMITTED' && item.anonymous_allowed === false && item.safety_guaranteed === false && item.anonymity_promised === false && item.dispatch_promised === false && item.law_evasion === false && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.faith_inferred === false && item.teaching_authority === false && item.autonomous_theology === false && item.hebrew_invented === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.live_payment === false), true);
+  const supportOpenText = JSON.stringify(supportOpen.payload);
+  assert.equal(supportOpenText.includes('Sandbox need'), false);
+  assert.equal(supportOpenText.includes('Buyer need'), false);
+  assert.equal(supportOpenText.includes('pct-sup-'), false);
+  assert.equal(supportOpenText.includes('IN_APP'), false);
+  assert.equal(supportOpenText.includes('"US"'), false);
+  assert.equal((await call(env, '/api/app/support-toolkit/requests/open?status=REVIEWING', {token: login.payload.token})).payload.items.length, 0);
+  const existingSupport = await call(env, '/api/app/support-toolkit/requests', {token: login.payload.token});
+  const existingSupportText = JSON.stringify(existingSupport.payload);
+  assert.equal(existingSupportText.includes('IN_APP'), true);
+  assert.equal(existingSupportText.includes('US'), true);
+  assert.equal(existingSupportText.includes('pct-sup-'), true);
+  assert.equal(existingSupportText.includes('Buyer need'), false);
+  assert.equal(supportOpen.payload.identity_verification.enabled, false);
+  assert.equal(supportOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(supportOpen.payload.faith_inferred, false);
+  assert.equal(supportOpen.payload.live_email_sent, false);
+  assert.equal(supportOpen.payload.payment_executed, false);
+  assert.equal(supportOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded toolkit guide is read after the guide POST', async () => {

@@ -2933,6 +2933,9 @@ export function createRosaryShell({session, client} = {}) {
         if (reconciled.session_id && reconciled.session_id !== prayerId) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (reconciled.session_id != null && reconciled.session_id !== prayerId) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (reconciled.content_version != null && priorVersion != null && Number(reconciled.content_version) !== Number(priorVersion)) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
@@ -2980,6 +2983,9 @@ export function createRosaryShell({session, client} = {}) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (reconciled.status && prayer?.status && prayer.status !== reconciled.status) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (reconciled.status != null && prayer?.status != null && prayer.status !== reconciled.status) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         route = 'pray';

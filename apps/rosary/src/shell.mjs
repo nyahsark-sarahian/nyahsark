@@ -1627,7 +1627,13 @@ export function createRosaryShell({session, client} = {}) {
         if (selectedGroup?.group_id && selectedGroup.group_id !== groupId) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
+        if (selectedGroup?.group_id != null && selectedGroup.group_id !== groupId) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
         if (joined?.membership_id && selectedGroup?.membership_id && selectedGroup.membership_id !== joined.membership_id) {
+          throw new Error('Rosary app refused a hardware pairing claim.');
+        }
+        if (joined?.membership_id != null && selectedGroup?.membership_id != null && selectedGroup.membership_id !== joined.membership_id) {
           throw new Error('Rosary app refused a hardware pairing claim.');
         }
         route = 'group';

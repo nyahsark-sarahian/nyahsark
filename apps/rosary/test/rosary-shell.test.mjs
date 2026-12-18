@@ -9738,6 +9738,228 @@ test('Rosary group join list keeps the group when the membership id is omitted',
   assert.equal(reads, 1);
 });
 
+test('Rosary group join reload refuses an empty group id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+          group_kind: 'PARISH',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            role: 'MEMBER',
+            status: 'ACTIVE',
+            group_kind: 'PARISH',
+            faith_scope: 'CATHOLIC',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: '',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          role: 'MEMBER',
+          membership_status: 'ACTIVE',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const joined = shell.joinOpenGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group join reload keeps the group when the group id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+          group_kind: 'PARISH',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            role: 'MEMBER',
+            status: 'ACTIVE',
+            group_kind: 'PARISH',
+            faith_scope: 'CATHOLIC',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          membership_id: 'rosary-gm-aaaaaaaa',
+          role: 'MEMBER',
+          membership_status: 'ACTIVE',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const done = await shell.joinOpenGroup('rosary-grp-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /parish prayer group/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group join reload refuses an empty membership id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+          group_kind: 'PARISH',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            role: 'MEMBER',
+            status: 'ACTIVE',
+            group_kind: 'PARISH',
+            faith_scope: 'CATHOLIC',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: '',
+          role: 'MEMBER',
+          membership_status: 'ACTIVE',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const joined = shell.joinOpenGroup('rosary-grp-aaaaaaaa');
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await joined;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group join reload keeps the group when the membership id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async joinGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          role: 'MEMBER',
+          status: 'ACTIVE',
+          group_kind: 'PARISH',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            role: 'MEMBER',
+            status: 'ACTIVE',
+            group_kind: 'PARISH',
+            faith_scope: 'CATHOLIC',
+            hardware: false,
+            live_email: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          role: 'MEMBER',
+          membership_status: 'ACTIVE',
+          group_kind: 'PARISH',
+          status: 'ACTIVE',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  const done = await shell.joinOpenGroup('rosary-grp-aaaaaaaa');
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /parish prayer group/i);
+  assert.equal(reads, 1);
+});
+
 test('Rosary group join refuses a different group', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

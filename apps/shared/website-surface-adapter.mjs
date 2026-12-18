@@ -7717,6 +7717,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.requirement_published || payload.live_email) {
       throw new Error('Native app refused website appointment requirement sets.');
     }
+    if (payload.requirement_published === '') {
+      throw new Error('Native app refused website appointment requirement sets.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website appointment requirement sets.');
+    }
+    const appointmentRequirementItems = Array.isArray(payload.items) ? payload.items : [];
+    if (appointmentRequirementItems.some((item) => item?.requirement_published || item?.live_email)) {
+      throw new Error('Native app refused website appointment requirement sets.');
+    }
+    if (appointmentRequirementItems.some((item) => item?.requirement_published === '')) {
+      throw new Error('Native app refused website appointment requirement sets.');
+    }
+    if (appointmentRequirementItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website appointment requirement sets.');
+    }
     return {route: 'website-appointment-requirements', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-appointment-transitions') {

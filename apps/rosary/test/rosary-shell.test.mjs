@@ -2692,6 +2692,141 @@ test('Rosary artisan recognition keeps the overlay when a recognition row Hebrew
   assert.match(done.status, /Artisan recognitions stay on the website Worker/i);
 });
 
+function artisanPortfolioRow(overrides = {}, omit = []) {
+  const row = {
+    portfolio_id: 'port-aaaaaaaa',
+    file_uploaded: false,
+    live_storage: false,
+    object_key_exposed: false,
+    hebrew_goods_invented: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanPortfolioPayload(overrides = {}, omit = [], item = artisanPortfolioRow()) {
+  const row = {
+    items: item ? [item] : [],
+    file_uploaded: false,
+    live_storage: false,
+    object_key_exposed: false,
+    hebrew_goods_invented: false,
+    website_slice: '0109-portfolio',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanPortfolioCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanPortfolio() { return payload; }
+    }
+  });
+  return shell.openArtisanPortfolio();
+}
+
+test('Rosary artisan portfolio refuses an empty upload flag', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({file_uploaded: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan portfolio storage/i);
+});
+
+test('Rosary artisan portfolio keeps the overlay when the upload flag is omitted', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, ['file_uploaded']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan portfolio stays on the website Worker/i);
+});
+
+test('Rosary artisan portfolio refuses an empty storage flag', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({live_storage: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan portfolio storage/i);
+});
+
+test('Rosary artisan portfolio keeps the overlay when the storage flag is omitted', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, ['live_storage']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan portfolio stays on the website Worker/i);
+});
+
+test('Rosary artisan portfolio refuses an empty object-key flag', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({object_key_exposed: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan portfolio storage/i);
+});
+
+test('Rosary artisan portfolio keeps the overlay when the object-key flag is omitted', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, ['object_key_exposed']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan portfolio stays on the website Worker/i);
+});
+
+test('Rosary artisan portfolio refuses an empty Hebrew-goods flag', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({hebrew_goods_invented: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan portfolio storage/i);
+});
+
+test('Rosary artisan portfolio keeps the overlay when the Hebrew-goods flag is omitted', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, ['hebrew_goods_invented']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan portfolio stays on the website Worker/i);
+});
+
+test('Rosary artisan portfolio refuses an empty upload flag on a portfolio row', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, [], artisanPortfolioRow({file_uploaded: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan portfolio storage/i);
+});
+
+test('Rosary artisan portfolio keeps the overlay when a portfolio row upload flag is omitted', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, [], artisanPortfolioRow({}, ['file_uploaded'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan portfolio stays on the website Worker/i);
+});
+
+test('Rosary artisan portfolio refuses an empty storage flag on a portfolio row', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, [], artisanPortfolioRow({live_storage: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan portfolio storage/i);
+});
+
+test('Rosary artisan portfolio keeps the overlay when a portfolio row storage flag is omitted', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, [], artisanPortfolioRow({}, ['live_storage'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan portfolio stays on the website Worker/i);
+});
+
+test('Rosary artisan portfolio refuses an empty object-key flag on a portfolio row', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, [], artisanPortfolioRow({object_key_exposed: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan portfolio storage/i);
+});
+
+test('Rosary artisan portfolio keeps the overlay when a portfolio row object-key flag is omitted', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, [], artisanPortfolioRow({}, ['object_key_exposed'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan portfolio stays on the website Worker/i);
+});
+
+test('Rosary artisan portfolio refuses an empty Hebrew-goods flag on a portfolio row', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, [], artisanPortfolioRow({hebrew_goods_invented: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /artisan portfolio storage/i);
+});
+
+test('Rosary artisan portfolio keeps the overlay when a portfolio row Hebrew-goods flag is omitted', async () => {
+  const done = await artisanPortfolioCase(artisanPortfolioPayload({}, [], artisanPortfolioRow({}, ['hebrew_goods_invented'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Artisan portfolio stays on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

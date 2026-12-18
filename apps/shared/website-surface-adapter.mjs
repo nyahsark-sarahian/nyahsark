@@ -3418,6 +3418,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.file_uploaded || payload.live_storage || payload.object_key_exposed || payload.hebrew_goods_invented) {
       throw new Error('Native app refused artisan portfolio storage.');
     }
+    if (payload.file_uploaded === '') {
+      throw new Error('Native app refused artisan portfolio storage.');
+    }
+    if (payload.live_storage === '') {
+      throw new Error('Native app refused artisan portfolio storage.');
+    }
+    if (payload.object_key_exposed === '') {
+      throw new Error('Native app refused artisan portfolio storage.');
+    }
+    if (payload.hebrew_goods_invented === '') {
+      throw new Error('Native app refused artisan portfolio storage.');
+    }
+    const portfolioItems = Array.isArray(payload.items) ? payload.items : [];
+    if (portfolioItems.some((item) => item?.file_uploaded || item?.live_storage || item?.object_key_exposed || item?.hebrew_goods_invented)) {
+      throw new Error('Native app refused artisan portfolio storage.');
+    }
+    if (portfolioItems.some((item) => item?.file_uploaded === '')) {
+      throw new Error('Native app refused artisan portfolio storage.');
+    }
+    if (portfolioItems.some((item) => item?.live_storage === '')) {
+      throw new Error('Native app refused artisan portfolio storage.');
+    }
+    if (portfolioItems.some((item) => item?.object_key_exposed === '')) {
+      throw new Error('Native app refused artisan portfolio storage.');
+    }
+    if (portfolioItems.some((item) => item?.hebrew_goods_invented === '')) {
+      throw new Error('Native app refused artisan portfolio storage.');
+    }
     return {route: 'artisan-portfolio', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'privacy-health') {

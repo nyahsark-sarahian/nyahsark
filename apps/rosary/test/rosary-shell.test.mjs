@@ -3519,6 +3519,69 @@ for (const [key, label] of factCheckerFlags) {
   });
 }
 
+function ethicsProjectRow(overrides = {}, omit = []) {
+  const row = {
+    project_id: 'ethics-aaaaaaaa',
+    comparison_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function ethicsProjectPayload(overrides = {}, omit = [], item = ethicsProjectRow()) {
+  const row = {
+    items: item ? [item] : [],
+    comparison_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function ethicsProjectCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectEthicsProjects() { return payload; }
+    }
+  });
+  return shell.openEthicsProjects();
+}
+
+const ethicsProjectFlags = [
+  ['comparison_published', 'comparison'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of ethicsProjectFlags) {
+  test(`Rosary ethics projects refuse an empty ${label} flag`, async () => {
+    const done = await ethicsProjectCase(ethicsProjectPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website ethics projects/i);
+  });
+  test(`Rosary ethics projects keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await ethicsProjectCase(ethicsProjectPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Ethics projects stay on the website Worker/i);
+  });
+  test(`Rosary ethics projects refuse an empty ${label} flag on a project row`, async () => {
+    const done = await ethicsProjectCase(ethicsProjectPayload({}, [], ethicsProjectRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website ethics projects/i);
+  });
+  test(`Rosary ethics projects keep the overlay when a project row ${label} flag is omitted`, async () => {
+    const done = await ethicsProjectCase(ethicsProjectPayload({}, [], ethicsProjectRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Ethics projects stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

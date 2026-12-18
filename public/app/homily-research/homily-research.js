@@ -466,6 +466,27 @@ document.getElementById('context-form')?.addEventListener('submit', async (event
   }, 'context-result', 'Reviewing context…', 'The context could not be reviewed.', showContext, 'context_entry_id');
 });
 
+document.getElementById('homily-packet-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('homily-packet-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/homily-research/packets/open?status=REVIEWED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'REVIEWED' && item?.presented_as_doctrine === false && item?.final_homily === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible homily packets keep the title hidden.'
+        : (payload?.error || 'Visible homily packets could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('homily-packet-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

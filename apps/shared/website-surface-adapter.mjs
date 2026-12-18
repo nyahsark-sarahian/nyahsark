@@ -5388,6 +5388,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.referral_sent || payload.live_email) {
       throw new Error('Native app refused website safeguarding resources.');
     }
+    if (payload.referral_sent === '') {
+      throw new Error('Native app refused website safeguarding resources.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website safeguarding resources.');
+    }
+    const safeguardingItems = Array.isArray(payload.items) ? payload.items : [];
+    if (safeguardingItems.some((item) => item?.referral_sent || item?.live_email)) {
+      throw new Error('Native app refused website safeguarding resources.');
+    }
+    if (safeguardingItems.some((item) => item?.referral_sent === '')) {
+      throw new Error('Native app refused website safeguarding resources.');
+    }
+    if (safeguardingItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website safeguarding resources.');
+    }
     return {route: 'website-safeguarding-resources', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-verified-reviews') {

@@ -26023,6 +26023,226 @@ test('Rosary cart overlay shows loading then empty', async () => {
   assert.match(done.emptyLabel, /Catholic cart and stock controls stay on the website Worker/);
 });
 
+async function devicesCase(extra = {}) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createAccount() {
+        return {account_id: 'rosary-acc-aaaaaaaa', storefront_inferred: false, hardware: false, illuminated: false};
+      },
+      ...extra
+    }
+  });
+  await shell.signIn();
+  return shell.openDevices();
+}
+
+test('Rosary devices screen refuses an empty hardware flag', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}], hardware: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when the hardware flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}, ['hardware']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty lighting flag', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}], lighting: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when the lighting flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}, ['lighting']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty illumination flag', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}], illuminated: ''}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when the illumination flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}, ['illuminated']); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty hardware flag on a device row', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa', hardware: ''}]}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when a device row hardware flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty lighting flag on a device row', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa', lighting: ''}]}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when a device row lighting flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty illumination flag on a device row', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa', illuminated: ''}]}); }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when a device row illumination flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}); }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /No supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty hardware flag on the capability matrix', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}); },
+    async listCapabilities() { return {items: [], hardware: '', lighting: false, illuminated: false}; }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when the capability matrix hardware flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}); },
+    async listCapabilities() { return {items: [{capability_id: 'ros-cap-aaaaaaaa'}], lighting: false, illuminated: false}; }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty lighting flag on the capability matrix', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}); },
+    async listCapabilities() { return {items: [], hardware: false, lighting: '', illuminated: false}; }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when the capability matrix lighting flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}); },
+    async listCapabilities() { return {items: [{capability_id: 'ros-cap-aaaaaaaa'}], hardware: false, illuminated: false}; }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty illumination flag on the capability matrix', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}); },
+    async listCapabilities() { return {items: [], hardware: false, lighting: false, illuminated: ''}; }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when the capability matrix illumination flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope({items: [{device_id: 'ros-device-aaaaaaaa'}]}); },
+    async listCapabilities() { return {items: [{capability_id: 'ros-cap-aaaaaaaa'}], hardware: false, lighting: false}; }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty hardware flag on a capability row', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope(); },
+    async listCapabilities() { return {items: [{capability_id: 'ros-cap-aaaaaaaa', hardware: ''}], hardware: false, lighting: false, illuminated: false}; }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when a capability row hardware flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope(); },
+    async listCapabilities() { return {items: [{capability_id: 'ros-cap-aaaaaaaa'}], hardware: false, lighting: false, illuminated: false}; }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty lighting flag on a capability row', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope(); },
+    async listCapabilities() { return {items: [{capability_id: 'ros-cap-aaaaaaaa', lighting: ''}], hardware: false, lighting: false, illuminated: false}; }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when a capability row lighting flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope(); },
+    async listCapabilities() { return {items: [{capability_id: 'ros-cap-aaaaaaaa'}], hardware: false, lighting: false, illuminated: false}; }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
+test('Rosary devices screen refuses an empty illumination flag on a capability row', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope(); },
+    async listCapabilities() { return {items: [{capability_id: 'ros-cap-aaaaaaaa', illuminated: ''}], hardware: false, lighting: false, illuminated: false}; }
+  });
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary devices screen keeps the device list when a capability row illumination flag is omitted', async () => {
+  const done = await devicesCase({
+    async listDevices() { return deviceEnvelope(); },
+    async listCapabilities() { return {items: [{capability_id: 'ros-cap-aaaaaaaa'}], hardware: false, lighting: false, illuminated: false}; }
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported hardware matrix/i);
+});
+
 test('Rosary devices screen shows loading then error on hardware claim', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

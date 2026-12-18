@@ -2480,7 +2480,25 @@ export function createRosaryShell({session, client} = {}) {
         if (payload.hardware || payload.lighting || payload.illuminated) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (payload.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (payload.lighting === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (payload.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         if (devices.some((item) => item?.hardware || item?.lighting || item?.illuminated)) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devices.some((item) => item?.hardware === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devices.some((item) => item?.lighting === '')) {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (devices.some((item) => item?.illuminated === '')) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
         if (typeof client.listCapabilities === 'function') {
@@ -2488,8 +2506,26 @@ export function createRosaryShell({session, client} = {}) {
           if (matrix?.hardware || matrix?.lighting || matrix?.illuminated) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
+          if (matrix?.hardware === '') {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (matrix?.lighting === '') {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (matrix?.illuminated === '') {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
           capabilities = Array.isArray(matrix?.items) ? matrix.items : [];
           if (capabilities.some((item) => item?.hardware || item?.lighting || item?.illuminated)) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (capabilities.some((item) => item?.hardware === '')) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (capabilities.some((item) => item?.lighting === '')) {
+            throw new Error('Rosary app refused a hardware lighting claim.');
+          }
+          if (capabilities.some((item) => item?.illuminated === '')) {
             throw new Error('Rosary app refused a hardware lighting claim.');
           }
         }

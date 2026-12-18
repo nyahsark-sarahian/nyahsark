@@ -2653,6 +2653,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.last_payment_status && selectedPlan?.last_payment_status && selectedPlan.last_payment_status !== created.last_payment_status) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.last_payment_status != null && selectedPlan?.last_payment_status != null && selectedPlan.last_payment_status !== created.last_payment_status) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (created.content_hash && selectedPlan?.content_hash && selectedPlan.content_hash !== created.content_hash) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

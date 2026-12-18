@@ -5717,6 +5717,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.notice_sent || payload.live_email) {
       throw new Error('Native app refused website volunteer notifications.');
     }
+    if (payload.notice_sent === '') {
+      throw new Error('Native app refused website volunteer notifications.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website volunteer notifications.');
+    }
+    const volunteerNoticeItems = Array.isArray(payload.items) ? payload.items : [];
+    if (volunteerNoticeItems.some((item) => item?.notice_sent || item?.live_email)) {
+      throw new Error('Native app refused website volunteer notifications.');
+    }
+    if (volunteerNoticeItems.some((item) => item?.notice_sent === '')) {
+      throw new Error('Native app refused website volunteer notifications.');
+    }
+    if (volunteerNoticeItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website volunteer notifications.');
+    }
     return {route: 'website-volunteer-notices', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-contractor-listings') {

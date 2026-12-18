@@ -7005,6 +7005,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.comparison_published || payload.live_email) {
       throw new Error('Native app refused website ethics comparisons.');
     }
+    if (payload.comparison_published === '') {
+      throw new Error('Native app refused website ethics comparisons.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website ethics comparisons.');
+    }
+    const ethicsComparisonItems = Array.isArray(payload.items) ? payload.items : [];
+    if (ethicsComparisonItems.some((item) => item?.comparison_published || item?.live_email)) {
+      throw new Error('Native app refused website ethics comparisons.');
+    }
+    if (ethicsComparisonItems.some((item) => item?.comparison_published === '')) {
+      throw new Error('Native app refused website ethics comparisons.');
+    }
+    if (ethicsComparisonItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website ethics comparisons.');
+    }
     return {route: 'website-ethics-comparisons', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-family-relationships') {

@@ -238,7 +238,16 @@ function rejectPastoralWrite(row, expected = {}) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
+  if (row?.faith_scope === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
   if ((row?.status && expected.status && row.status !== expected.status) || (row?.routing && row.routing !== 'HUMAN')) {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.status === '') {
+    throw new Error('MyWorks app refused a dispatch promise.');
+  }
+  if (row?.routing === '') {
     throw new Error('MyWorks app refused a dispatch promise.');
   }
   if (expected.forSelf === true && row?.for_self === false) {

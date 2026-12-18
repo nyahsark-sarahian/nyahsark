@@ -633,3 +633,71 @@ test('MyWorks question shape keeps human review when the fields stay closed', as
   assert.match(done.status, /queued for human review/i);
   assert.match(done.status, /No autonomous answer/i);
 });
+
+function pastoralRow(extra = {}) {
+  const row = {
+    request_id: 'req-aaaaaaaa',
+    status: 'SUBMITTED',
+    routing: 'HUMAN',
+    faith_scope: 'CATHOLIC',
+    dispatch: false,
+    live_email: false,
+    immediate_availability_promised: false
+  };
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === 'OMIT') delete row[key];
+    else row[key] = value;
+  }
+  return row;
+}
+
+async function pastoralCase(extra) {
+  const shell = createMyWorksShell({
+    session: myworksSession(),
+    client: {
+      async createRequest() { return pastoralRow(extra); },
+      async listRequests() { return {items: [], dispatch: false, live_email: false}; },
+      async getRequest() { return pastoralRow(); }
+    }
+  });
+  shell.setNotes('A parish visit.');
+  shell.openRequest();
+  return shell.submitRequest();
+}
+
+test('MyWorks pastoral save refuses an empty faith scope', async () => {
+  const done = await pastoralCase({faith_scope: ''});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'request');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks pastoral save refuses an empty status', async () => {
+  const done = await pastoralCase({status: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks pastoral save refuses an empty routing', async () => {
+  const done = await pastoralCase({routing: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /dispatch promise/i);
+});
+
+test('MyWorks pastoral save keeps human routing when the fields are omitted', async () => {
+  const done = await pastoralCase({
+    faith_scope: 'OMIT',
+    status: 'OMIT',
+    routing: 'OMIT'
+  });
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /human priest routing/i);
+  assert.match(done.status, /Not dispatched/i);
+});
+
+test('MyWorks pastoral save keeps human routing when the fields stay closed', async () => {
+  const done = await pastoralCase();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /human priest routing/i);
+  assert.match(done.status, /Not dispatched/i);
+});

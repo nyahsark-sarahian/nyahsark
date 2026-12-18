@@ -1518,6 +1518,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.fund_id && selectedCampaign?.fund_id && selectedCampaign.fund_id !== created.fund_id) {
           throw new Error('Offertory app refused a charged campaign listing.');
         }
+        if (created.fund_id != null && selectedCampaign?.fund_id != null && selectedCampaign.fund_id !== created.fund_id) {
+          throw new Error('Offertory app refused a charged campaign listing.');
+        }
         route = 'intent';
         phase = 'success';
         status = `Uncharged campaign pledge recorded. Pledged ${(Number(selectedCampaign.pledged_cents || 0) / 100).toFixed(2)}. Received 0.00. Nothing was charged.`;

@@ -5885,6 +5885,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.check_executed || payload.live_email) {
       throw new Error('Native app refused website cyber checks.');
     }
+    if (payload.check_executed === '') {
+      throw new Error('Native app refused website cyber checks.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website cyber checks.');
+    }
+    const cyberCheckItems = Array.isArray(payload.items) ? payload.items : [];
+    if (cyberCheckItems.some((item) => item?.check_executed || item?.live_email)) {
+      throw new Error('Native app refused website cyber checks.');
+    }
+    if (cyberCheckItems.some((item) => item?.check_executed === '')) {
+      throw new Error('Native app refused website cyber checks.');
+    }
+    if (cyberCheckItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website cyber checks.');
+    }
     return {route: 'website-cyber-checks', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-disability-plans') {

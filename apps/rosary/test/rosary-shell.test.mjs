@@ -8988,6 +8988,81 @@ test('Rosary crisis alerts keeps the overlay when the closed flags are false', a
   assert.match(done.status, /Crisis alerts stay on the website Worker/i);
 });
 
+function cyberCheckRow(overrides = {}, omit = []) {
+  const row = {
+    check_id: 'check-aaaaaaaa',
+    check_executed: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function cyberCheckPayload(overrides = {}, omit = [], item = cyberCheckRow()) {
+  const row = {
+    items: item ? [item] : [],
+    check_executed: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function cyberCheckCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectCyberChecks() { return payload; }
+    }
+  });
+  return shell.openCyberChecks();
+}
+
+const cyberCheckFlags = [
+  ['check_executed', 'check'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of cyberCheckFlags) {
+  test(`Rosary cyber checks refuses an empty ${label} flag`, async () => {
+    const done = await cyberCheckCase(cyberCheckPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website cyber checks/i);
+  });
+  test(`Rosary cyber checks keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await cyberCheckCase(cyberCheckPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Cyber checks stay on the website Worker/i);
+  });
+  test(`Rosary cyber checks refuses an empty ${label} flag on a check row`, async () => {
+    const done = await cyberCheckCase(cyberCheckPayload({}, [], cyberCheckRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website cyber checks/i);
+  });
+  test(`Rosary cyber checks keeps the overlay when a check row ${label} flag is omitted`, async () => {
+    const done = await cyberCheckCase(cyberCheckPayload({}, [], cyberCheckRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Cyber checks stay on the website Worker/i);
+  });
+}
+
+test('Rosary cyber checks keeps the overlay when the closed flags are false', async () => {
+  const done = await cyberCheckCase(cyberCheckPayload({
+    check_executed: false,
+    live_email: false
+  }, [], cyberCheckRow({
+    check_executed: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Cyber checks stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

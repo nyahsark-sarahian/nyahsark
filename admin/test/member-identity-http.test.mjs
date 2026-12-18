@@ -49753,6 +49753,16 @@ test('recorded artisan QC review is read after the review POST', async () => {
   });
   assert.equal(missing.response.status, 404);
   assert.equal(await reviewCount('artn-qc-absent-0001'), 0);
+  const reviewEmpty = await call(env, '/api/app/artisan/reviews/open?status=CHANGES_REQUIRED', {token: login.payload.token});
+  assert.equal(reviewEmpty.response.status, 200);
+  assert.deepEqual(reviewEmpty.payload.items, []);
+  assert.equal(reviewEmpty.payload.identity_verification.enabled, false);
+  const reviewBad = await call(env, '/api/app/artisan/reviews/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(reviewBad.response.status, 400);
+  const reviewPhoto = await call(env, '/api/app/artisan/reviews/open?photo=1', {token: login.payload.token});
+  assert.equal(reviewPhoto.response.status, 400);
+  const reviewStorefront = await call(env, '/api/app/artisan/reviews/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(reviewStorefront.response.status, 404);
   const created = await call(env, '/api/app/artisan/reviews', {
     method: 'POST',
     token: login.payload.token,
@@ -49870,6 +49880,27 @@ test('recorded artisan QC review is read after the review POST', async () => {
   assert.equal(stored.decision, 'CHANGES_REQUIRED');
   assert.equal(stored.feedback, 'Sandbox feedback');
   assert.equal(stored.rubric_version, 'qc-rubric-v1');
+  const reviewBuyer = await call(env, '/api/app/artisan/reviews/open?status=CHANGES_REQUIRED', {token: buyerLogin.payload.token});
+  assert.equal(reviewBuyer.response.status, 403);
+  const reviewApproved = await call(env, '/api/app/artisan/reviews/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(reviewApproved.response.status, 200);
+  assert.deepEqual(reviewApproved.payload.items, []);
+  const reviewOpen = await call(env, '/api/app/artisan/reviews/open?status=CHANGES_REQUIRED', {token: login.payload.token});
+  assert.equal(reviewOpen.response.status, 200);
+  assert.equal(reviewOpen.payload.items.length, 1);
+  assert.equal(reviewOpen.payload.items[0].status, 'CHANGES_REQUIRED');
+  assert.equal(reviewOpen.payload.items[0].decision, 'CHANGES_REQUIRED');
+  assert.equal(reviewOpen.payload.identity_verification.enabled, false);
+  assert.equal(reviewOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(reviewOpen.payload.payment_executed, false);
+  assert.equal(reviewOpen.payload.live_email_sent, false);
+  assert.equal(reviewOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const reviewText = JSON.stringify(reviewOpen.payload);
+  assert.equal(reviewText.includes(stored.feedback), false);
+  assert.equal(reviewText.includes(stored.rubric_version), false);
+  const reviewsStill = await call(env, '/api/app/artisan/reviews', {token: login.payload.token});
+  assert.equal(reviewsStill.response.status, 200);
+  assert.equal(JSON.stringify(reviewsStill.payload).includes(stored.feedback), true);
 });
 
 test('recorded parish cancellation event is read after the cancel POST', async () => {

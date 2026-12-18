@@ -852,6 +852,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/synodal-consultation/approve/command',
   '/api/app/synodal-consultation/consultation',
   '/api/app/synodal-consultation/consultations/command',
+  '/api/app/synodal-consultation/consultations/recorded',
   '/api/app/synodal-consultation/grant',
   '/api/app/synodal-consultation/grants/command',
   '/api/app/synodal-consultation/material',

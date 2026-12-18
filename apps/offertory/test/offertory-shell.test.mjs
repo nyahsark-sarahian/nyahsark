@@ -106775,3 +106775,55 @@ test('Offertory campaign gift keeps the pledge when gifts stay accepted', async 
   assert.equal(done.phase, 'success');
   assert.match(done.status, /Received 0.00/i);
 });
+
+async function campaignAcceptCase(openExtra, reloadExtra) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async getCampaign() {
+        reads += 1;
+        return openCampaignRow(reads === 1 ? openExtra : reloadExtra);
+      },
+      async createCampaignGift() { return campaignGiftRow({}); },
+      async listIntents() { return {items: [], faith_scope: 'CATHOLIC', charged: false}; },
+      async getIntent() { return campaignGiftRow({}); }
+    }
+  });
+  await shell.openCampaign('campaign-aaaaaaaa');
+  shell.setAmountText('25.00');
+  return shell.submitCampaignGift();
+}
+
+test('Offertory campaign gift refuses a blank accepting flag on the campaign', async () => {
+  const done = await campaignAcceptCase({accepting_gifts: ''}, {});
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'campaign');
+  assert.match(done.error, /cannot receive a gift/i);
+});
+
+test('Offertory campaign gift keeps the pledge when the campaign accepting flag is omitted', async () => {
+  const done = await campaignAcceptCase({accepting_gifts: undefined}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});
+
+test('Offertory campaign gift reload refuses a blank accepting flag', async () => {
+  const done = await campaignAcceptCase({}, {accepting_gifts: ''});
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged campaign listing/i);
+});
+
+test('Offertory campaign gift reload keeps the pledge when the accepting flag is omitted', async () => {
+  const done = await campaignAcceptCase({}, {accepting_gifts: undefined});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Received 0.00/i);
+});
+
+test('Offertory campaign gift keeps the pledge when the reloaded campaign still accepts gifts', async () => {
+  const done = await campaignAcceptCase({}, {});
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});

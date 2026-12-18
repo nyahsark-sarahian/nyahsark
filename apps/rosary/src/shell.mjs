@@ -242,6 +242,9 @@ function rejectMemorialClosed(row) {
   if (row?.status && row.status !== 'INTENT_RECORDED') {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }
+  if (row?.status != null && row.status !== 'INTENT_RECORDED') {
+    throw new Error('Rosary app refused a charged memorial checkout.');
+  }
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Rosary app refused a charged memorial checkout.');
   }

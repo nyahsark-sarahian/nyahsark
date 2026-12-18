@@ -72,6 +72,9 @@ function rejectPlanFaith(row) {
   if (row?.faith_scope && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Offertory app refused a charged or emailed response');
   }
+  if (row?.faith_scope != null && row.faith_scope !== 'CATHOLIC') {
+    throw new Error('Offertory app refused a charged or emailed response');
+  }
   return row;
 }
 

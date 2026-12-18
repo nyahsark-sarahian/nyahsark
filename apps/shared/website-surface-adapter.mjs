@@ -4708,6 +4708,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.enrollment_sent || payload.live_email) {
       throw new Error('Native app refused website seminary formation.');
     }
+    if (payload.enrollment_sent === '') {
+      throw new Error('Native app refused website seminary formation.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website seminary formation.');
+    }
+    const seminaryItems = Array.isArray(payload.items) ? payload.items : [];
+    if (seminaryItems.some((item) => item?.enrollment_sent || item?.live_email)) {
+      throw new Error('Native app refused website seminary formation.');
+    }
+    if (seminaryItems.some((item) => item?.enrollment_sent === '')) {
+      throw new Error('Native app refused website seminary formation.');
+    }
+    if (seminaryItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website seminary formation.');
+    }
     return {route: 'website-seminary', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-sacred-music') {

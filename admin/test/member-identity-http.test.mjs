@@ -20657,6 +20657,16 @@ test('recorded sacred music plan is read after the plan POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await planTotal(), 0);
+  const musicPlanEmpty = await call(env, '/api/app/sacred-music/plans/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(musicPlanEmpty.response.status, 200);
+  assert.deepEqual(musicPlanEmpty.payload.items, []);
+  assert.equal(musicPlanEmpty.payload.identity_verification.enabled, false);
+  const musicPlanBad = await call(env, '/api/app/sacred-music/plans/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(musicPlanBad.response.status, 400);
+  const musicPlanPhoto = await call(env, '/api/app/sacred-music/plans/open?photo=1', {token: login.payload.token});
+  assert.equal(musicPlanPhoto.response.status, 400);
+  const musicPlanStorefront = await call(env, '/api/app/sacred-music/plans/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(musicPlanStorefront.response.status, 404);
   const created = await call(env, '/api/app/sacred-music/plans', {
     method: 'POST',
     token: login.payload.token,
@@ -20736,6 +20746,37 @@ test('recorded sacred music plan is read after the plan POST', async () => {
   assert.equal(storedResult.liturgical_approval, 'APPROVED');
   assert.equal(storedResult.performance_scored, undefined);
   assert.equal(storedResult.voice_biometrics, undefined);
+  const musicPlanBuyer = await call(env, '/api/app/sacred-music/plans/open?status=APPROVED', {token: buyerLogin.payload.token});
+  assert.equal(musicPlanBuyer.response.status, 403);
+  const musicPlanDraft = await call(env, '/api/app/sacred-music/plans/open?status=DRAFT', {token: login.payload.token});
+  assert.equal(musicPlanDraft.response.status, 200);
+  assert.deepEqual(musicPlanDraft.payload.items, []);
+  const musicPlanOpen = await call(env, '/api/app/sacred-music/plans/open?status=APPROVED', {token: login.payload.token});
+  assert.equal(musicPlanOpen.response.status, 200);
+  assert.equal(musicPlanOpen.payload.items.length, 1);
+  assert.equal(musicPlanOpen.payload.items[0].status, 'APPROVED');
+  assert.equal(musicPlanOpen.payload.items[0].performance_scored, false);
+  assert.equal(musicPlanOpen.payload.items[0].public_roster, false);
+  assert.equal(musicPlanOpen.payload.items[0].voice_biometrics, false);
+  assert.equal(musicPlanOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(musicPlanOpen.payload.items[0].live_email, false);
+  assert.equal(musicPlanOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(musicPlanOpen.payload.items[0].live_payment, false);
+  assert.equal(musicPlanOpen.payload.identity_verification.enabled, false);
+  assert.equal(musicPlanOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(musicPlanOpen.payload.payment_executed, false);
+  assert.equal(musicPlanOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const musicPlanText = JSON.stringify(musicPlanOpen.payload);
+  assert.equal(musicPlanText.includes('Sandbox plan'), false);
+  assert.equal(musicPlanText.includes('sandbox-plan'), false);
+  assert.equal(musicPlanText.includes('Sandbox celebration'), false);
+  assert.equal(musicPlanText.includes('Buyer plan'), false);
+  assert.equal(musicPlanText.includes('mus-pln-'), false);
+  assert.equal(musicPlanText.includes('mus-wrk-'), false);
+  assert.equal(musicPlanText.includes('legal advice'), false);
+  const plansStill = await call(env, '/api/app/sacred-music/plans', {token: login.payload.token});
+  assert.equal(plansStill.response.status, 200);
+  assert.equal(JSON.stringify(plansStill.payload).includes('Sandbox plan'), true);
 });
 
 test('recorded sacred music work is read after the catalog POST', async () => {

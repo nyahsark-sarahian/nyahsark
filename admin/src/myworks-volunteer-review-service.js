@@ -294,3 +294,30 @@ export async function previewMyWorksCharityGift(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listMyWorksVolunteerReviews(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'MyWorks volunteer review is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,signup_id,opportunity_id,decision,reviewer_subject,note
+     FROM myworks_volunteer_reviews
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    assignment: false,
+    ai_eligibility_determination: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      review_id: row.id,
+      signup_id: row.signup_id,
+      opportunity_id: row.opportunity_id,
+      decision: row.decision,
+      reviewer_subject: row.reviewer_subject,
+      note: row.note,
+      assignment: false,
+      ai_eligibility_determination: false
+    }))
+  };
+}

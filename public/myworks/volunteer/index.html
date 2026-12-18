@@ -48,6 +48,20 @@
       <button class="button" type="submit">Read recorded opportunity</button>
       <p id="mercy-opportunity-recorded-status" role="status"></p>
     </form>
+    <form id="volunteer-review-open-read-form" class="panel">
+      <h2>List visible volunteer reviews</h2>
+      <p>Owner only. Lists stored interest reviews. The person and the note stay hidden. Interest is not an assignment. Payments stay off.</p>
+      <label>Decision
+        <select name="status">
+          <option value="">Any stored decision</option>
+          <option value="INTEREST_ONLY">Interest only</option>
+          <option value="ELIGIBLE">Eligible</option>
+          <option value="INELIGIBLE">Ineligible</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List volunteer reviews</button>
+      <p id="volunteer-review-open-status" role="status"></p>
+    </form>
     <form id="volunteer-review-recorded-read-form" class="panel">
       <h2>Read a recorded volunteer review</h2>
       <p>Owner only. Reads a recorded interest review. The person and the note stay hidden. Interest is not an assignment. Payments stay off.</p>

@@ -7,6 +7,9 @@ import {handleMemberAppRequest} from '../src/member-identity-http.js';
 import {createFamilyInvitation, createFamilySpace} from '../src/family-invitation-service.js';
 import {createFamilyTvRoom} from '../src/familyties-tv-room-service.js';
 import {issueFamilyTvMediaGrant} from '../src/familyties-tv-media-service.js';
+import {createMyWorksMercyOpportunity, createMyWorksVolunteerSignup} from '../src/myworks-mercy-opportunity-service.js';
+import {publishMyWorksOpportunityPublic} from '../src/myworks-opportunity-public-service.js';
+import {reviewMyWorksVolunteerEligibility} from '../src/myworks-volunteer-review-service.js';
 import {createFamilyPerson} from '../src/family-people-service.js';
 import {createFamilyRelationship} from '../src/family-people-service.js';
 import {createArtisanAssignment} from '../src/artisan-assignment-service.js';
@@ -56605,4 +56608,94 @@ test('recorded TV media grant is listed after the grant', async () => {
   assert.equal((await call(env, '/api/app/family/tv/media/grants/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/family/tv/media/grants/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/family/tv/media/grants/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded volunteer review is listed after the review', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'volrev-buyer', role: 'BUYER', prefix: 'volrev-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const reviewTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM myworks_volunteer_reviews'
+  ).first())?.n || 0);
+  assert.equal(await reviewTotal(), 0);
+  const empty = await call(env, '/api/app/myworks/volunteer-reviews/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.assignment, false);
+  assert.equal(empty.payload.ai_eligibility_determination, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-reviews/open', {token: buyer.token})).response.status, 403);
+  const opportunity = await createMyWorksMercyOpportunity(env.DB, {
+    requestId: 'volrev-open-opp1',
+    publicSlug: 'feed-the-open-shelf',
+    workCategory: 'CORPORAL',
+    title: 'Open shelf meals',
+    summary: 'Parish meal packing',
+    capacity: 10
+  }, actor);
+  await publishMyWorksOpportunityPublic(env.DB, {
+    requestId: 'volrev-open-publish1',
+    opportunityId: opportunity.opportunity_id
+  }, actor);
+  const signup = await createMyWorksVolunteerSignup(env.DB, {
+    requestId: 'volrev-open-signup1',
+    opportunityId: opportunity.opportunity_id,
+    volunteerSubject: 'volunteer-subject-0001'
+  }, actor);
+  const created = await reviewMyWorksVolunteerEligibility(env.DB, {
+    requestId: 'volrev-open-http1',
+    signupId: signup.signup_id,
+    decision: 'INTEREST_ONLY',
+    note: 'Owner review note'
+  }, actor);
+  assert.equal(created.decision, 'INTEREST_ONLY');
+  assert.equal(created.assignment, false);
+  assert.equal(created.ai_eligibility_determination, false);
+  assert.equal(await reviewTotal(), 1);
+  const open = await call(env, '/api/app/myworks/volunteer-reviews/open?status=INTEREST_ONLY', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].decision, 'INTEREST_ONLY');
+  assert.equal(open.payload.items[0].assignment, false);
+  assert.equal(open.payload.items[0].ai_eligibility_determination, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.assignment, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.review_id), false);
+  assert.equal(hidden.includes(signup.signup_id), false);
+  assert.equal(hidden.includes(opportunity.opportunity_id), false);
+  assert.equal(hidden.includes('myworks-rev-'), false);
+  assert.equal(hidden.includes('myworks-signup-'), false);
+  assert.equal(hidden.includes('volunteer-subject-0001'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('Owner review note'), false);
+  assert.equal(hidden.includes('Open shelf meals'), false);
+  assert.equal(hidden.includes('Parish meal packing'), false);
+  const stored = await env.DB.prepare(
+    'SELECT signup_id, opportunity_id, decision, reviewer_subject, note FROM myworks_volunteer_reviews WHERE id=?'
+  ).bind(created.review_id).first();
+  assert.equal(stored.signup_id, signup.signup_id);
+  assert.equal(stored.opportunity_id, opportunity.opportunity_id);
+  assert.equal(stored.decision, 'INTEREST_ONLY');
+  assert.equal(stored.reviewer_subject, ownerSubject);
+  assert.equal(stored.note, 'Owner review note');
+  const eligible = await call(env, '/api/app/myworks/volunteer-reviews/open?status=ELIGIBLE', {token: ownerToken});
+  assert.equal(eligible.response.status, 200);
+  assert.equal(eligible.payload.items.length, 0);
+  const ineligible = await call(env, '/api/app/myworks/volunteer-reviews/open?status=INELIGIBLE', {token: ownerToken});
+  assert.equal(ineligible.response.status, 200);
+  assert.equal(ineligible.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-reviews/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-reviews/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-reviews/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/myworks/volunteer-reviews/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

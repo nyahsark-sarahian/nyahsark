@@ -41,6 +41,27 @@ document.getElementById('mercy-opportunity-recorded-read-form')?.addEventListene
   }
 });
 
+document.getElementById('volunteer-review-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const reviewStatus = document.getElementById('volunteer-review-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/myworks/volunteer-reviews/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (reviewStatus) {
+      reviewStatus.textContent = response.ok
+        ? 'Stored volunteer reviews listed. The person and the note stay hidden. Interest is not an assignment.'
+        : (payload?.error || 'Stored volunteer reviews could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('volunteer-review-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

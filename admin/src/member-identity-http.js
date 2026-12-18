@@ -1181,6 +1181,7 @@ const MEMBER_PATHS = new Set([
   '/api/app/ops-health/alert',
   '/api/app/ops-health/rollback-smoke',
   '/api/app/ops-health/rollback-smoke/command',
+  '/api/app/ops-health/rollback-smoke/recorded',
   '/api/app/catalog',
   '/api/app/catalog/legacy-count',
   '/api/app/catalog/legacy-item',
@@ -3167,6 +3168,7 @@ const SEARCH_PATHS = new Set([
   '/api/app/ops-health/alerts/command',
   '/api/app/ops-health/alerts/recorded',
   '/api/app/ops-health/rollback-smoke/command',
+  '/api/app/ops-health/rollback-smoke/recorded',
   '/api/app/healthcare-ethics/project',
   '/api/app/healthcare-ethics/directive',
   '/api/app/healthcare-ethics/directives',
@@ -19310,6 +19312,81 @@ async function dispatchMember(request, env, url) {
     return publicJson(result, result.idempotent ? 200 : 201, {
       'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'
     });
+  }
+  if (request.method === 'GET' && url.pathname === '/api/app/ops-health/rollback-smoke/recorded') {
+    const principal = await verifyMemberRequest(env.DB, credentials(request), env);
+    if (!principal.roles?.includes('OWNER_SUPERADMIN')) throw new HttpError(403, 'Owner authorization required');
+    const allowed = new Set(['request_id', 'payment_executed', 'live_email_sent', 'faith_inferred', 'emergency_dispatch']);
+    for (const key of url.searchParams.keys()) {
+      if (key === 'photo' || key === 'file' || key === 'object_key') throw new HttpError(400, 'Photos and files stay off');
+      if (!allowed.has(key)) throw new HttpError(404, 'Not found');
+    }
+    if (
+      url.searchParams.get('payment_executed') === 'true'
+      || url.searchParams.get('live_email_sent') === 'true'
+      || url.searchParams.get('faith_inferred') === 'true'
+      || url.searchParams.get('emergency_dispatch') === 'true'
+    ) {
+      throw new HttpError(400, 'Payment, live email, inferred faith, and emergency dispatch stay off');
+    }
+    const requestId = url.searchParams.get('request_id') || '';
+    if (url.searchParams.getAll('request_id').length !== 1) throw new HttpError(404, 'Not found');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(requestId)) throw new HttpError(404, 'Not found');
+    const listed = await env.DB.prepare(
+      `SELECT s.dual_entry_retained, s.catholic_only_root, s.live_deploy_executed, s.live_email_sent, s.religious_profiling
+       FROM commerce_rollback_smokes s
+       JOIN commerce_privacy_health_commands k
+         ON k.action='RECORD_ROLLBACK_SMOKE'
+        AND k.request_id=?
+        AND json_extract(k.result_json, '$.smoke_id')=s.id
+        AND json_extract(k.result_json, '$.summary')=s.summary
+        AND json_extract(k.result_json, '$.state')='ready'
+        AND json_extract(k.result_json, '$.dual_entry_retained')=s.dual_entry_retained
+        AND json_extract(k.result_json, '$.catholic_only_root')=s.catholic_only_root
+        AND json_extract(k.result_json, '$.live_deploy_executed')=s.live_deploy_executed
+        AND json_extract(k.result_json, '$.live_email_sent')=s.live_email_sent
+        AND json_extract(k.result_json, '$.religious_profiling')=s.religious_profiling
+        AND json_extract(k.result_json, '$.account_subject') IS NULL
+        AND json_extract(k.result_json, '$.kind') IS NULL
+        AND json_extract(k.result_json, '$.status') IS NULL
+        AND json_extract(k.result_json, '$.note_text') IS NULL
+        AND json_extract(k.result_json, '$.decision') IS NULL
+        AND json_extract(k.result_json, '$.revoked') IS NULL
+        AND IFNULL(json_extract(k.result_json, '$.payment_executed'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.emergency_dispatch'), 0)=0
+        AND IFNULL(json_extract(k.result_json, '$.public'), 0)=0
+       WHERE s.dual_entry_retained=1
+         AND s.catholic_only_root=0
+         AND s.live_deploy_executed=0
+         AND s.live_email_sent=0
+         AND s.religious_profiling=0`
+    ).bind(requestId).all();
+    const rows = listed?.results ?? [];
+    if (
+      rows.length !== 1
+      || Number(rows[0].dual_entry_retained) !== 1
+      || Number(rows[0].catholic_only_root) !== 0
+      || Number(rows[0].live_deploy_executed) !== 0
+      || Number(rows[0].live_email_sent) !== 0
+      || Number(rows[0].religious_profiling) !== 0
+    ) {
+      throw new HttpError(404, 'Rollback smoke not found');
+    }
+    return publicJson({
+      found: true,
+      request_id: requestId,
+      dual_entry_retained: true,
+      catholic_only_root: false,
+      live_deploy_executed: false,
+      live_email_sent: false,
+      religious_profiling: false,
+      payment_executed: false,
+      emergency_dispatch: false,
+      public: false,
+      file_uploaded: false,
+      confession_content: false,
+      faith_scope: 'CATHOLIC'
+    }, 200, {'X-Storefront-Scope': 'CATHOLIC_CHRISTIAN'});
   }
   if (request.method === 'GET' && url.pathname === '/api/app/ops-health/rollback-smoke/command') {
     const principal = await verifyMemberRequest(env.DB, credentials(request), env);

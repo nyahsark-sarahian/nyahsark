@@ -203,6 +203,29 @@ if (alertForm) {
   });
 }
 
+const rollbackRecordedForm = document.getElementById('ops-rollback-recorded-read-form');
+if (rollbackRecordedForm) {
+  rollbackRecordedForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = rollbackRecordedForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const recordedRequestId = rollbackRecordedForm.elements.namedItem('request_id').value.trim();
+      const {response, payload} = await authorizedJson(`/api/app/ops-health/rollback-smoke/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+      if (!requireSession(response, payload)) return;
+      paintSurface(
+        document.getElementById('health-status'),
+        response.ok ? 'ready' : 'error',
+        response.ok
+          ? 'Stored rollback smoke read. The summary stays hidden. Dual entry stays in place. Live deploy stays off.'
+          : (payload?.error || 'The stored rollback smoke could not be read.')
+      );
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
 const rollbackCommandForm = document.getElementById('rollback-command-read-form');
 if (rollbackCommandForm) {
   rollbackCommandForm.addEventListener('submit', async (event) => {

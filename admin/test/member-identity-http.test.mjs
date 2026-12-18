@@ -762,6 +762,184 @@ test('recorded denied sign-in command is read after the failed session POST', as
   assert.equal(still.payload.action, 'AUTH_DENIED');
 });
 
+test('recorded rollback smoke is read after the smoke POST', async () => {
+  const {env} = await fixture();
+  const smokeTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM commerce_rollback_smokes`
+  ).first())?.n || 0);
+  const smokeBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    summary: 'Sandbox smoke',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'hsmk-boot-0001', handle: 'hsmk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hsmk-login-01', handle: 'hsmk-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'hsmk-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const catholicRoot = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: login.payload.token,
+    body: smokeBody('hsmk-cat-0001', {catholic_only_root: true})
+  });
+  assert.equal(catholicRoot.response.status, 400);
+  assert.equal(await smokeTotal(), 0);
+  const liveDeploy = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: login.payload.token,
+    body: smokeBody('hsmk-dep-0001', {live_deploy_executed: true})
+  });
+  assert.equal(liveDeploy.response.status, 400);
+  assert.equal(await smokeTotal(), 0);
+  const liveEmail = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: login.payload.token,
+    body: smokeBody('hsmk-eml-0001', {live_email_sent: true})
+  });
+  assert.equal(liveEmail.response.status, 400);
+  assert.equal(await smokeTotal(), 0);
+  const blankSummary = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: login.payload.token,
+    body: smokeBody('hsmk-sum-0001', {summary: ' '})
+  });
+  assert.equal(blankSummary.response.status, 400);
+  assert.equal(await smokeTotal(), 0);
+  const hebrew = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: login.payload.token,
+    body: smokeBody('hsmk-heb-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await smokeTotal(), 0);
+  const yiddish = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: login.payload.token,
+    body: smokeBody('hsmk-yid-0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await smokeTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'hsmk-buyer-01', handle: 'hsmk-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'hsmk-blogin01', handle: 'hsmk-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'hsmk-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: smokeBody('hsmk-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await smokeTotal(), 0);
+  const created = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: login.payload.token,
+    body: smokeBody('hsmk-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.dual_entry_retained, true);
+  assert.equal(created.payload.catholic_only_root, false);
+  assert.equal(created.payload.live_deploy_executed, false);
+  assert.equal(await smokeTotal(), 1);
+  const replay = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: login.payload.token,
+    body: smokeBody('hsmk-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await smokeTotal(), 1);
+  const changedSummary = await call(env, '/api/app/ops-health/rollback-smoke', {
+    method: 'POST',
+    token: login.payload.token,
+    body: smokeBody('hsmk-art-http1', {summary: 'Changed smoke'})
+  });
+  assert.equal(changedSummary.response.status, 409);
+  assert.equal(await smokeTotal(), 1);
+  const buyerRead = await call(env, '/api/app/ops-health/rollback-smoke/recorded?request_id=hsmk-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/ops-health/rollback-smoke/recorded?request_id=hsmk-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/ops-health/rollback-smoke/recorded?request_id=hsmk-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const read = await call(env, '/api/app/ops-health/rollback-smoke/recorded?request_id=hsmk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.dual_entry_retained, true);
+  assert.equal(read.payload.catholic_only_root, false);
+  assert.equal(read.payload.live_deploy_executed, false);
+  assert.equal(read.payload.live_email_sent, false);
+  assert.equal(read.payload.religious_profiling, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('chsmoke-'), false);
+  assert.equal(hidden.includes('Sandbox smoke'), false);
+  const command = await call(env, '/api/app/ops-health/rollback-smoke/command?request_id=hsmk-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.dual_entry_retained, true);
+  assert.equal(command.payload.catholic_only_root, false);
+  assert.equal(command.payload.live_deploy_executed, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM commerce_privacy_health_commands WHERE request_id=? AND action='RECORD_ROLLBACK_SMOKE'`
+  ).bind('hsmk-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.summary, 'Sandbox smoke');
+  assert.equal(storedResult.state, 'ready');
+  assert.equal(storedResult.dual_entry_retained, true);
+  assert.equal(storedResult.live_deploy_executed, false);
+  assert.equal(storedResult.kind, undefined);
+  assert.equal(storedResult.status, undefined);
+  assert.equal(storedResult.account_subject, undefined);
+  const storedSmoke = await env.DB.prepare(
+    `SELECT dual_entry_retained, catholic_only_root, live_deploy_executed FROM commerce_rollback_smokes WHERE id=?`
+  ).bind(created.payload.smoke_id).first();
+  assert.equal(Number(storedSmoke?.dual_entry_retained), 1);
+  assert.equal(Number(storedSmoke?.catholic_only_root), 0);
+  assert.equal(Number(storedSmoke?.live_deploy_executed), 0);
+});
+
 test('recorded health alert is read after the alert POST', async () => {
   const {env} = await fixture();
   const alertTotal = async () => Number((await env.DB.prepare(

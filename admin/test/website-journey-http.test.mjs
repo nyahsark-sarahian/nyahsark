@@ -76,6 +76,7 @@ import {recordEcumenicalReview} from '../src/ecumenical-research-service.js';
 import {recordTriageDecision} from '../src/parish-assistance-triage-service.js';
 import {offerSacramentalSlot} from '../src/sacramental-scheduling-service.js';
 import {offerClergyAppointmentTime} from '../src/clergy-administrative-assistant-service.js';
+import {requestArtisanScheduleChange} from '../src/artisan-schedule-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -60822,4 +60823,91 @@ test('offered clergy appointment time is listed after the offer', async () => {
   assert.equal((await call(env, '/api/app/clergy-office/offers/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/clergy-office/offers/open?status=OFFERED&status=ACCEPTED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/clergy-office/offers/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('requested artisan schedule change is listed after the request', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'ac-buyer', role: 'BUYER', prefix: 'ac-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const changeTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM artisan_schedule_change_requests'
+  ).first())?.n || 0);
+  assert.equal(await changeTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO artisan_participants(
+      id,account_subject,display_name,preferred_language,communication_preference,privacy_level,content_hash
+    ) VALUES('artn-par-chg1',?,'Local Bench','en','email','PRIVATE',?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO artisan_schedule_entries(
+      id,participant_id,timezone,starts_at,ends_at,category,status,note,content_hash
+    ) VALUES('artn-sch-chg1','artn-par-chg1','America/New_York',1700000000,1700003600,'WORK','SCHEDULED','Local bench note',?)`
+  ).bind(hash).run();
+  const empty = await call(env, '/api/app/artisan/schedules/changes/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/open', {token: buyer.token})).response.status, 403);
+  const created = await requestArtisanScheduleChange(env.DB, {
+    requestId: 'artn-open-http1',
+    scheduleId: 'artn-sch-chg1',
+    proposedStartsAt: 1700010000,
+    proposedEndsAt: 1700013600,
+    reason: 'Local bench reason'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'REQUESTED');
+  assert.equal(await changeTotal(), 1);
+  const schedule = await env.DB.prepare(
+    'SELECT status FROM artisan_schedule_entries WHERE id=?'
+  ).bind('artn-sch-chg1').first();
+  assert.equal(schedule.status, 'CHANGE_REQUESTED');
+  const open = await call(env, '/api/app/artisan/schedules/changes/open?status=REQUESTED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'REQUESTED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO artisan_participants(
+      id,account_subject,display_name,preferred_language,communication_preference,privacy_level,content_hash
+    ) VALUES('artn-par-oth1','other-art-1','Other Bench','en','email','PRIVATE',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO artisan_schedule_entries(
+      id,participant_id,timezone,starts_at,ends_at,category,status,note,content_hash
+    ) VALUES('artn-sch-oth1','artn-par-oth1','America/New_York',1700020000,1700023600,'WORK','SCHEDULED','Other bench note',?)`
+  ).bind(hash).run();
+  await env.DB.prepare(
+    `INSERT INTO artisan_schedule_change_requests(
+      id,schedule_id,request_id,request_hash,reason,status
+    ) VALUES('artn-schg-oth1','artn-sch-oth1','artn-chg-oth1',?,'Other bench reason','REQUESTED')`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/artisan/schedules/changes/open?status=REQUESTED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.change_id), false);
+  assert.equal(hidden.includes('artn-sch-chg1'), false);
+  assert.equal(hidden.includes('Local bench reason'), false);
+  assert.equal(hidden.includes('Local bench note'), false);
+  assert.equal(hidden.includes('Local Bench'), false);
+  assert.equal(hidden.includes('1700010000'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const stored = await env.DB.prepare(
+    'SELECT reason, status FROM artisan_schedule_change_requests WHERE id=?'
+  ).bind(created.change_id).first();
+  assert.equal(stored.reason, 'Local bench reason');
+  assert.equal(stored.status, 'REQUESTED');
+  const approved = await call(env, '/api/app/artisan/schedules/changes/open?status=APPROVED', {token: ownerToken});
+  assert.equal(approved.response.status, 200);
+  assert.equal(approved.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/open?status=REQUESTED&status=APPROVED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/schedules/changes/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

@@ -161,6 +161,30 @@ export async function requestArtisanScheduleChange(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listArtisanScheduleChanges(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan schedules are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT c.id,c.schedule_id,c.reason,c.status
+     FROM artisan_schedule_change_requests c
+     JOIN artisan_schedule_entries e ON e.id=c.schedule_id
+     JOIN artisan_participants p ON p.id=e.participant_id
+     WHERE p.account_subject=?
+     ORDER BY c.created_at DESC,c.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      change_id: row.id,
+      schedule_id: row.schedule_id,
+      reason: row.reason,
+      status: row.status
+    }))
+  };
+}
+
 export async function listArtisanSchedules(database, participantId) {
   if (typeof participantId !== 'string' || !ID_PATTERN.test(participantId)) invalid('Participant is invalid');
   const rows = await database.prepare(

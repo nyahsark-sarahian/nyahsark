@@ -637,6 +637,20 @@
       </label>
       <button class="button" type="submit">Read recorded change</button>
     </form>
+    <form id="artisan-change-open-read-form" class="panel">
+      <h2>List visible schedule changes</h2>
+      <p>Owner only. Lists stored requested schedule changes. The reason and the times stay hidden. The change stays requested. The schedule stays change requested. Nothing is approved. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="REQUESTED">Requested</option>
+          <option value="APPROVED">Approved</option>
+          <option value="DECLINED">Declined</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List requested changes</button>
+      <p id="artisan-change-open-status" role="status"></p>
+    </form>
     <form id="schedule-change-command-read-form" class="panel">
       <h2>Read a schedule change command</h2>
       <p>Owner only. Reads a sandbox schedule change that was already requested. The reason and proposed times stay hidden. The schedule command stays scheduled. The catalog stays unpublished. Nothing is marked paid. There is no emergency dispatch. Identity verification stays disabled. Faith is not inferred and no email is sent.</p>

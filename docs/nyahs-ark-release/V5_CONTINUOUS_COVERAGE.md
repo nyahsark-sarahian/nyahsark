@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Artisan schedule change open list | Artisan schedule change open list | LOCAL_TESTED |
 | Clergy time offer open list | Clergy time offer open list | LOCAL_TESTED |
 | Sacramental offer open list | Sacramental offer open list | LOCAL_TESTED |
 | Triage decision open list | Triage decision open list | LOCAL_TESTED |

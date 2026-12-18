@@ -4990,6 +4990,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.upload_accepted || payload.file_bytes_stored || payload.bytes_downloaded || payload.live_storage || payload.live_email) {
       throw new Error('Native app refused website vault folders.');
     }
+    if (payload.upload_accepted === '') {
+      throw new Error('Native app refused website vault folders.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused website vault folders.');
+    }
+    if (payload.bytes_downloaded === '') {
+      throw new Error('Native app refused website vault folders.');
+    }
+    if (payload.live_storage === '') {
+      throw new Error('Native app refused website vault folders.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website vault folders.');
+    }
+    const vaultFolderItems = Array.isArray(payload.items) ? payload.items : [];
+    if (vaultFolderItems.some((item) => item?.upload_accepted || item?.file_bytes_stored || item?.bytes_downloaded || item?.live_storage || item?.live_email)) {
+      throw new Error('Native app refused website vault folders.');
+    }
+    if (vaultFolderItems.some((item) => item?.upload_accepted === '')) {
+      throw new Error('Native app refused website vault folders.');
+    }
+    if (vaultFolderItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused website vault folders.');
+    }
+    if (vaultFolderItems.some((item) => item?.bytes_downloaded === '')) {
+      throw new Error('Native app refused website vault folders.');
+    }
+    if (vaultFolderItems.some((item) => item?.live_storage === '')) {
+      throw new Error('Native app refused website vault folders.');
+    }
+    if (vaultFolderItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website vault folders.');
+    }
     return {route: 'website-vault-folders', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-artisan-abilities') {

@@ -1400,6 +1400,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (selectedCampaign?.campaign_id && created.campaign_id && created.campaign_id !== selectedCampaign.campaign_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (selectedCampaign?.campaign_id != null && created.campaign_id != null && created.campaign_id !== selectedCampaign.campaign_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         const listed = rejectIntentList(await client.listIntents());
         if (listed?.faith_scope && listed.faith_scope !== 'CATHOLIC') {
           throw new Error('Offertory app refused a charged or emailed response');

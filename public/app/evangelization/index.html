@@ -71,6 +71,12 @@
       <label>Question <textarea name="question_text" required minlength="1" maxlength="800"></textarea></label>
       <button class="button" type="submit">Open question</button>
     </form>
+    <form id="evangelization-question-open-read-form" class="panel">
+      <h2>Read visible research questions</h2>
+      <p>Owner only. Lists open research questions. The slug and the question stay hidden. Nothing is sent.</p>
+      <button class="button" type="submit">Read visible research questions</button>
+      <p id="evangelization-question-open-status" role="status"></p>
+    </form>
     <form id="evangelization-question-recorded-read-form" class="panel">
       <h2>Read a stored question</h2>
       <p>Owner only. Reads the stored open question. The slug and the question stay hidden. No ranking is inferred and no answer is fabricated.</p>

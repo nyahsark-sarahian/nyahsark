@@ -18802,6 +18802,16 @@ test('recorded evangelization question is read after the question POST', async (
   });
   assert.equal(autonomous.response.status, 400);
   assert.equal(await questionTotal(), 0);
+  const questionEmpty = await call(env, '/api/app/evangelization/questions/open?status=OPEN', {token: login.payload.token});
+  assert.equal(questionEmpty.response.status, 200);
+  assert.deepEqual(questionEmpty.payload.items, []);
+  assert.equal(questionEmpty.payload.identity_verification.enabled, false);
+  const questionBad = await call(env, '/api/app/evangelization/questions/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(questionBad.response.status, 400);
+  const questionPhoto = await call(env, '/api/app/evangelization/questions/open?photo=1', {token: login.payload.token});
+  assert.equal(questionPhoto.response.status, 400);
+  const questionStorefront = await call(env, '/api/app/evangelization/questions/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(questionStorefront.response.status, 404);
   const buyer = await call(env, '/api/app/members', {
     method: 'POST',
     token: login.payload.token,
@@ -18904,6 +18914,36 @@ test('recorded evangelization question is read after the question POST', async (
   assert.equal(storedResult.ranking_inferred, undefined);
   assert.equal(storedResult.fabricated_answer, undefined);
   assert.equal(storedResult.giving_or_purchase_involved, undefined);
+  const questionBuyer = await call(env, '/api/app/evangelization/questions/open?status=OPEN', {token: buyerLogin.payload.token});
+  assert.equal(questionBuyer.response.status, 403);
+  const questionArchived = await call(env, '/api/app/evangelization/questions/open?status=ARCHIVED', {token: login.payload.token});
+  assert.equal(questionArchived.response.status, 200);
+  assert.deepEqual(questionArchived.payload.items, []);
+  const questionOpen = await call(env, '/api/app/evangelization/questions/open?status=OPEN', {token: login.payload.token});
+  assert.equal(questionOpen.response.status, 200);
+  assert.equal(questionOpen.payload.items.length, 2);
+  assert.equal(questionOpen.payload.items[0].status, 'OPEN');
+  assert.equal(questionOpen.payload.items[0].ranking_inferred, false);
+  assert.equal(questionOpen.payload.items[0].fabricated_answer, false);
+  assert.equal(questionOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(questionOpen.payload.items[0].live_email, false);
+  assert.equal(questionOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(questionOpen.payload.items[0].giving_or_purchase_involved, false);
+  assert.equal(questionOpen.payload.items[0].live_payment, false);
+  assert.equal(questionOpen.payload.identity_verification.enabled, false);
+  assert.equal(questionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(questionOpen.payload.payment_executed, false);
+  assert.equal(questionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const questionText = JSON.stringify(questionOpen.payload);
+  assert.equal(questionText.includes('Sandbox question text'), false);
+  assert.equal(questionText.includes('Buyer question stays hidden'), false);
+  assert.equal(questionText.includes('sandbox-question'), false);
+  assert.equal(questionText.includes('buyer-question'), false);
+  assert.equal(questionText.includes('eva-qst-'), false);
+  assert.equal(questionText.includes('legal advice'), false);
+  const questionsStill = await call(env, '/api/app/evangelization/questions', {token: login.payload.token});
+  assert.equal(questionsStill.response.status, 200);
+  assert.equal(JSON.stringify(questionsStill.payload).includes('sandbox-question'), true);
 });
 
 test('recorded formation goal is read after the goal POST', async () => {

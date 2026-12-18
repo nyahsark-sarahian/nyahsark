@@ -6202,6 +6202,34 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.inquiry_sent || payload.donation_executed || payload.live_payment_executed || payload.live_email) {
       throw new Error('Native app refused website charity inquiries.');
     }
+    if (payload.inquiry_sent === '') {
+      throw new Error('Native app refused website charity inquiries.');
+    }
+    if (payload.donation_executed === '') {
+      throw new Error('Native app refused website charity inquiries.');
+    }
+    if (payload.live_payment_executed === '') {
+      throw new Error('Native app refused website charity inquiries.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website charity inquiries.');
+    }
+    const charityInquiryItems = Array.isArray(payload.items) ? payload.items : [];
+    if (charityInquiryItems.some((item) => item?.inquiry_sent || item?.donation_executed || item?.live_payment_executed || item?.live_email)) {
+      throw new Error('Native app refused website charity inquiries.');
+    }
+    if (charityInquiryItems.some((item) => item?.inquiry_sent === '')) {
+      throw new Error('Native app refused website charity inquiries.');
+    }
+    if (charityInquiryItems.some((item) => item?.donation_executed === '')) {
+      throw new Error('Native app refused website charity inquiries.');
+    }
+    if (charityInquiryItems.some((item) => item?.live_payment_executed === '')) {
+      throw new Error('Native app refused website charity inquiries.');
+    }
+    if (charityInquiryItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website charity inquiries.');
+    }
     return {route: 'website-charity-inquiries', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-contractor-artists') {

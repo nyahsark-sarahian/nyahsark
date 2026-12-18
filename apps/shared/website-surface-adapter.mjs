@@ -3606,6 +3606,28 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.volunteer_dispatched || payload.live_email || payload.dispatch) {
       throw new Error('Native app refused website volunteer dispatch.');
     }
+    if (payload.volunteer_dispatched === '') {
+      throw new Error('Native app refused website volunteer dispatch.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website volunteer dispatch.');
+    }
+    if (payload.dispatch === '') {
+      throw new Error('Native app refused website volunteer dispatch.');
+    }
+    const volunteerItems = Array.isArray(payload.items) ? payload.items : [];
+    if (volunteerItems.some((item) => item?.volunteer_dispatched || item?.live_email || item?.dispatch)) {
+      throw new Error('Native app refused website volunteer dispatch.');
+    }
+    if (volunteerItems.some((item) => item?.volunteer_dispatched === '')) {
+      throw new Error('Native app refused website volunteer dispatch.');
+    }
+    if (volunteerItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website volunteer dispatch.');
+    }
+    if (volunteerItems.some((item) => item?.dispatch === '')) {
+      throw new Error('Native app refused website volunteer dispatch.');
+    }
     return {route: 'website-volunteer', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-verified') {

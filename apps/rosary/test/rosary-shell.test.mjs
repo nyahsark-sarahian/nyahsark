@@ -3072,6 +3072,72 @@ for (const [key, label] of safeguardingFlags) {
   });
 }
 
+function volunteerApplicationRow(overrides = {}, omit = []) {
+  const row = {
+    application_id: 'vol-aaaaaaaa',
+    volunteer_dispatched: false,
+    live_email: false,
+    dispatch: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function volunteerApplicationPayload(overrides = {}, omit = [], item = volunteerApplicationRow()) {
+  const row = {
+    items: item ? [item] : [],
+    volunteer_dispatched: false,
+    live_email: false,
+    dispatch: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function volunteerApplicationCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectVolunteerApplications() { return payload; }
+    }
+  });
+  return shell.openVolunteerApplications();
+}
+
+const volunteerApplicationFlags = [
+  ['volunteer_dispatched', 'dispatched'],
+  ['live_email', 'email'],
+  ['dispatch', 'dispatch']
+];
+
+for (const [key, label] of volunteerApplicationFlags) {
+  test(`Rosary volunteer applications refuse an empty ${label} flag`, async () => {
+    const done = await volunteerApplicationCase(volunteerApplicationPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website volunteer dispatch/i);
+  });
+  test(`Rosary volunteer applications keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await volunteerApplicationCase(volunteerApplicationPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Volunteer applications stay on the website Worker/i);
+  });
+  test(`Rosary volunteer applications refuse an empty ${label} flag on an application row`, async () => {
+    const done = await volunteerApplicationCase(volunteerApplicationPayload({}, [], volunteerApplicationRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website volunteer dispatch/i);
+  });
+  test(`Rosary volunteer applications keep the overlay when an application row ${label} flag is omitted`, async () => {
+    const done = await volunteerApplicationCase(volunteerApplicationPayload({}, [], volunteerApplicationRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Volunteer applications stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

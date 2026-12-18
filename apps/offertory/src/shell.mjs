@@ -3354,6 +3354,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (refunded?.intent_id && refunded.intent_id !== value) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (refunded?.intent_id != null && refunded.intent_id !== value) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         selectedIntent = rejectHistoryLabel(await client.getIntent(value), 'REFUNDED');
         if (selectedIntent?.intent_id && selectedIntent.intent_id !== value) {
           throw new Error('Offertory app refused a charged or emailed response');

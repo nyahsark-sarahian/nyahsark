@@ -6990,6 +6990,69 @@ for (const [key, label] of artisanSubmissionFlags) {
   });
 }
 
+function artisanTimeRow(overrides = {}, omit = []) {
+  const row = {
+    time_id: 'time-aaaaaaaa',
+    time_submitted: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function artisanTimePayload(overrides = {}, omit = [], item = artisanTimeRow()) {
+  const row = {
+    items: item ? [item] : [],
+    time_submitted: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function artisanTimeCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectArtisanTimes() { return payload; }
+    }
+  });
+  return shell.openArtisanTimes();
+}
+
+const artisanTimeFlags = [
+  ['time_submitted', 'time'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of artisanTimeFlags) {
+  test(`Rosary artisan times refuses an empty ${label} flag`, async () => {
+    const done = await artisanTimeCase(artisanTimePayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan times/i);
+  });
+  test(`Rosary artisan times keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await artisanTimeCase(artisanTimePayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan times stay on the website Worker/i);
+  });
+  test(`Rosary artisan times refuses an empty ${label} flag on a time row`, async () => {
+    const done = await artisanTimeCase(artisanTimePayload({}, [], artisanTimeRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website artisan times/i);
+  });
+  test(`Rosary artisan times keeps the overlay when a time row ${label} flag is omitted`, async () => {
+    const done = await artisanTimeCase(artisanTimePayload({}, [], artisanTimeRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Artisan times stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

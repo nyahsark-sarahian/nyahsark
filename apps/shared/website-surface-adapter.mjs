@@ -5123,6 +5123,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.time_submitted || payload.live_email) {
       throw new Error('Native app refused website artisan times.');
     }
+    if (payload.time_submitted === '') {
+      throw new Error('Native app refused website artisan times.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website artisan times.');
+    }
+    const artisanTimeItems = Array.isArray(payload.items) ? payload.items : [];
+    if (artisanTimeItems.some((item) => item?.time_submitted || item?.live_email)) {
+      throw new Error('Native app refused website artisan times.');
+    }
+    if (artisanTimeItems.some((item) => item?.time_submitted === '')) {
+      throw new Error('Native app refused website artisan times.');
+    }
+    if (artisanTimeItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website artisan times.');
+    }
     return {route: 'website-artisan-times', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-charity-programs') {

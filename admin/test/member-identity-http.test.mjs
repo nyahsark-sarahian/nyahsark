@@ -14829,6 +14829,16 @@ test('recorded curial precedent is read after the precedent POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await precedentTotal(), 0);
+  const curialPrecedentEmpty = await call(env, '/api/app/curial-drafting/precedents/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(curialPrecedentEmpty.response.status, 200);
+  assert.deepEqual(curialPrecedentEmpty.payload.items, []);
+  assert.equal(curialPrecedentEmpty.payload.identity_verification.enabled, false);
+  const curialPrecedentBad = await call(env, '/api/app/curial-drafting/precedents/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(curialPrecedentBad.response.status, 400);
+  const curialPrecedentPhoto = await call(env, '/api/app/curial-drafting/precedents/open?photo=1', {token: login.payload.token});
+  assert.equal(curialPrecedentPhoto.response.status, 400);
+  const curialPrecedentStorefront = await call(env, '/api/app/curial-drafting/precedents/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(curialPrecedentStorefront.response.status, 404);
   const created = await call(env, '/api/app/curial-drafting/precedents', {
     method: 'POST',
     token: login.payload.token,
@@ -14914,6 +14924,38 @@ test('recorded curial precedent is read after the precedent POST', async () => {
   assert.equal(storedRow?.status, 'PUBLISHED');
   assert.equal(storedRow?.effective_status, 'EFFECTIVE');
   assert.equal(storedRow?.binding_determination, 0);
+  const curialPrecedentBuyer = await call(env, '/api/app/curial-drafting/precedents/open?status=PUBLISHED', {token: buyerLogin.payload.token});
+  assert.equal(curialPrecedentBuyer.response.status, 403);
+  const curialPrecedentArchived = await call(env, '/api/app/curial-drafting/precedents/open?status=ARCHIVED', {token: login.payload.token});
+  assert.equal(curialPrecedentArchived.response.status, 200);
+  assert.deepEqual(curialPrecedentArchived.payload.items, []);
+  const curialPrecedentOpen = await call(env, '/api/app/curial-drafting/precedents/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(curialPrecedentOpen.response.status, 200);
+  assert.equal(curialPrecedentOpen.payload.items.length, 1);
+  assert.equal(curialPrecedentOpen.payload.items[0].status, 'PUBLISHED');
+  assert.equal(curialPrecedentOpen.payload.items[0].effective_status, 'EFFECTIVE');
+  assert.equal(curialPrecedentOpen.payload.items[0].binding_determination, false);
+  assert.equal(curialPrecedentOpen.payload.items[0].represented_as_issued, false);
+  assert.equal(curialPrecedentOpen.payload.items[0].kyc_live, false);
+  assert.equal(curialPrecedentOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(curialPrecedentOpen.payload.items[0].live_email, false);
+  assert.equal(curialPrecedentOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(curialPrecedentOpen.payload.items[0].live_payment, false);
+  assert.equal(curialPrecedentOpen.payload.identity_verification.enabled, false);
+  assert.equal(curialPrecedentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(curialPrecedentOpen.payload.payment_executed, false);
+  assert.equal(curialPrecedentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const curialPrecedentText = JSON.stringify(curialPrecedentOpen.payload);
+  assert.equal(curialPrecedentText.includes('Sandbox curial precedent'), false);
+  assert.equal(curialPrecedentText.includes('sandbox-precedent'), false);
+  assert.equal(curialPrecedentText.includes('Sandbox issuer'), false);
+  assert.equal(curialPrecedentText.includes('Sandbox jurisdiction'), false);
+  assert.equal(curialPrecedentText.includes('Sandbox snippet'), false);
+  assert.equal(curialPrecedentText.includes('cdw-pre-'), false);
+  assert.equal(curialPrecedentText.includes('legal advice'), false);
+  const curialPrecedentsStill = await call(env, '/api/app/curial-drafting/precedents', {token: login.payload.token});
+  assert.equal(curialPrecedentsStill.response.status, 200);
+  assert.equal(JSON.stringify(curialPrecedentsStill.payload).includes('Sandbox curial precedent'), true);
 });
 
 test('recorded curial matter is read after the matter POST', async () => {

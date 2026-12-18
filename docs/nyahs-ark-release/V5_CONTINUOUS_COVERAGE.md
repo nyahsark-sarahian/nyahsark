@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Curial precedent open list | Curial precedent open list | LOCAL_TESTED |
 | Curial finding open list | Curial finding open list | LOCAL_TESTED |
 | Heritage site open list | Heritage site open list | LOCAL_TESTED |
 | Heritage artifact open list | Heritage artifact open list | LOCAL_TESTED |

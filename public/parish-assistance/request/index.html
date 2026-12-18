@@ -27,6 +27,19 @@
     <h1>Request assistance</h1>
     <p>Signed-in requesters can submit a customized parish assistance request under an active Catholic service category. Requests for another person require a recorded authority note.</p>
     <p><a class="button" href="/parish-assistance/">Back to categories</a></p>
+    <form id="parish-request-open-read-form" class="panel">
+      <h2>List visible assistance requests</h2>
+      <p>Owner only. Lists this account's stored requests. The request, the category, the requester, and the summary stay hidden. This is not an assignment. Live email stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="SUBMITTED">Submitted</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List assistance requests</button>
+      <p id="parish-request-open-status" role="status"></p>
+    </form>
     <form id="parish-request-recorded-read-form" class="panel">
       <h2>Read a stored assistance request</h2>
       <p>Owner only. Reads a stored request made for the requester. The request, the category, the requester, and the summary stay hidden. This is not an assignment.</p>

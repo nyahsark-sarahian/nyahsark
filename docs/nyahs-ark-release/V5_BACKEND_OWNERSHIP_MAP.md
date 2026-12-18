@@ -521,6 +521,7 @@ Real payments/refunds/payroll, live email/push providers, emergency dispatch, ph
 | Facilities meter command read | Facilities meter command read | FamilyTies HTTP 1/1 |
 | Facilities reading command read | Facilities reading command read | FamilyTies HTTP 1/1 |
 | Manuscript work command read | Manuscript work command read | FamilyTies HTTP 1/1 |
+| AI literacy course open list | AI literacy course open list | Member HTTP 1/1 |
 | AI literacy lesson open list | AI literacy lesson open list | Member HTTP 1/1 |
 | AI literacy exercise open list | AI literacy exercise open list | Member HTTP 1/1 |
 | AI literacy attempt open list | AI literacy attempt open list | Member HTTP 1/1 |

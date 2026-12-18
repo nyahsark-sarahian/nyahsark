@@ -29225,6 +29225,22 @@ test('recorded literacy course is read after the course POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await courseTotal(), 0);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/open?status=PUBLISHED&status=ARCHIVED', {token: login.payload.token})).response.status, 404);
+  const emptyCourseOpen = await call(env, '/api/app/ai-literacy/courses/open', {token: login.payload.token});
+  assert.equal(emptyCourseOpen.response.status, 200);
+  assert.equal(emptyCourseOpen.payload.items.length, 0);
+  assert.equal(emptyCourseOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyCourseOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyCourseOpen.payload.faith_inferred, false);
+  assert.equal(emptyCourseOpen.payload.live_email_sent, false);
+  assert.equal(emptyCourseOpen.payload.payment_executed, false);
+  assert.equal(emptyCourseOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/ai-literacy/courses', {
     method: 'POST',
     token: login.payload.token,
@@ -29288,6 +29304,25 @@ test('recorded literacy course is read after the course POST', async () => {
   assert.equal(command.payload.status, 'PUBLISHED');
   assert.equal(command.payload.autonomous, false);
   assert.equal(JSON.stringify(command.payload).includes('Sandbox course'), false);
+  const courseOpen = await call(env, '/api/app/ai-literacy/courses/open?status=PUBLISHED', {token: login.payload.token});
+  assert.equal(courseOpen.response.status, 200);
+  assert.equal(courseOpen.payload.items.length, 1);
+  assert.equal(courseOpen.payload.items.every((item) => item.status === 'PUBLISHED' && item.faith_scope === 'CATHOLIC' && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const courseOpenText = JSON.stringify(courseOpen.payload);
+  assert.equal(courseOpenText.includes('Sandbox course'), false);
+  assert.equal(courseOpenText.includes('sandbox-course'), false);
+  assert.equal(courseOpenText.includes('Sandbox objectives'), false);
+  assert.equal(courseOpenText.includes('Sandbox sources'), false);
+  assert.equal(courseOpenText.includes('ail-crs-'), false);
+  assert.equal((await call(env, '/api/app/ai-literacy/courses/open?status=ARCHIVED', {token: login.payload.token})).payload.items.length, 0);
+  const existingCourses = await call(env, '/api/app/ai-literacy/courses', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingCourses.payload).includes('Sandbox course'), true);
+  assert.equal(courseOpen.payload.identity_verification.enabled, false);
+  assert.equal(courseOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(courseOpen.payload.faith_inferred, false);
+  assert.equal(courseOpen.payload.live_email_sent, false);
+  assert.equal(courseOpen.payload.payment_executed, false);
+  assert.equal(courseOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded ecumenical source is read after the source POST', async () => {

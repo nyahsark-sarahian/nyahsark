@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| AI literacy course open list | AI literacy course open list | LOCAL_TESTED |
 | AI literacy lesson open list | AI literacy lesson open list | LOCAL_TESTED |
 | AI literacy exercise open list | AI literacy exercise open list | LOCAL_TESTED |
 | AI literacy attempt open list | AI literacy attempt open list | LOCAL_TESTED |

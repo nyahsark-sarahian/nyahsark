@@ -5184,6 +5184,69 @@ for (const [key, label] of familyHouseholdFlags) {
   });
 }
 
+function familyMemorialRow(overrides = {}, omit = []) {
+  const row = {
+    memorial_id: 'memorial-aaaaaaaa',
+    memorial_published: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyMemorialPayload(overrides = {}, omit = [], item = familyMemorialRow()) {
+  const row = {
+    items: item ? [item] : [],
+    memorial_published: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyMemorialCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyMemorials() { return payload; }
+    }
+  });
+  return shell.openFamilyMemorials();
+}
+
+const familyMemorialFlags = [
+  ['memorial_published', 'memorial'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of familyMemorialFlags) {
+  test(`Rosary family memorials refuse an empty ${label} flag`, async () => {
+    const done = await familyMemorialCase(familyMemorialPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family memorials/i);
+  });
+  test(`Rosary family memorials keep the overlay when the ${label} flag is omitted`, async () => {
+    const done = await familyMemorialCase(familyMemorialPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family memorials stay on the website Worker/i);
+  });
+  test(`Rosary family memorials refuse an empty ${label} flag on a memorial row`, async () => {
+    const done = await familyMemorialCase(familyMemorialPayload({}, [], familyMemorialRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website family memorials/i);
+  });
+  test(`Rosary family memorials keep the overlay when a memorial row ${label} flag is omitted`, async () => {
+    const done = await familyMemorialCase(familyMemorialPayload({}, [], familyMemorialRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /Family memorials stay on the website Worker/i);
+  });
+}
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

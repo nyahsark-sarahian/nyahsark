@@ -6000,6 +6000,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.referral_sent || payload.live_email) {
       throw new Error('Native app refused website safeguarding referrals.');
     }
+    if (payload.referral_sent === '') {
+      throw new Error('Native app refused website safeguarding referrals.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website safeguarding referrals.');
+    }
+    const safeguardingReferralItems = Array.isArray(payload.items) ? payload.items : [];
+    if (safeguardingReferralItems.some((item) => item?.referral_sent || item?.live_email)) {
+      throw new Error('Native app refused website safeguarding referrals.');
+    }
+    if (safeguardingReferralItems.some((item) => item?.referral_sent === '')) {
+      throw new Error('Native app refused website safeguarding referrals.');
+    }
+    if (safeguardingReferralItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website safeguarding referrals.');
+    }
     return {route: 'website-safeguarding-referrals', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-seminary-assignments') {

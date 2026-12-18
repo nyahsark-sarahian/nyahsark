@@ -1060,6 +1060,7 @@ function publicRoute(pathname, method) {
       '/api/app/accessibility/request': ['GET'],
       '/api/app/accessibility/parishes': ['GET'],
       '/api/app/accessibility/captions': ['GET'],
+      '/api/app/accessibility/captions/open': ['GET'],
       '/api/app/safeguarding/reports': ['GET', 'POST'],
       '/api/app/safeguarding/reports/open': ['GET'],
       '/api/app/safeguarding/reports/command': ['GET'],
@@ -8581,6 +8582,15 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       return `?media_public_id=${encodeURIComponent(mediaPublicId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?media_public_id=${encodeURIComponent(mediaPublicId)}`;
+  }
+  if (url.pathname === '/api/app/accessibility/captions/open') {
+    if (method !== 'GET') return null;
+    const captionStatus = params.get('caption_status');
+    if (params.getAll('caption_status').length > 1) return null;
+    if (captionStatus && !['NONE', 'DRAFT', 'PUBLISHED'].includes(captionStatus)) return null;
+    if ([...params.keys()].some((key) => key !== 'caption_status')) return null;
+    if (!captionStatus) return '';
+    return `?caption_status=${encodeURIComponent(captionStatus)}`;
   }
   if (url.pathname === '/api/app/accessibility/parishes' || url.pathname === '/api/app/accessibility/captions') {
     return sanitizedStorefrontQuery(params);

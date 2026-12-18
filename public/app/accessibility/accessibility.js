@@ -276,6 +276,27 @@ document.getElementById('media-form')?.addEventListener('submit', async (event) 
   await showMedia(form.elements.media_public_id.value);
 });
 
+document.getElementById('media-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('media-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/accessibility/captions/open?caption_status=PUBLISHED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.caption_status === 'PUBLISHED' && item?.file_uploaded === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible captions keep the title hidden.'
+        : (payload?.error || 'Visible captions could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('media-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

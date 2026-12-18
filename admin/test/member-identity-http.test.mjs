@@ -33968,6 +33968,16 @@ test('recorded accessible media is read after the media POST', async () => {
   });
   assert.equal(shortRef.response.status, 400);
   assert.equal(await mediaTotal(), 0);
+  const captionEmpty = await call(env, '/api/app/accessibility/captions/open?caption_status=PUBLISHED', {token: login.payload.token});
+  assert.equal(captionEmpty.response.status, 200);
+  assert.deepEqual(captionEmpty.payload.items, []);
+  assert.equal(captionEmpty.payload.identity_verification.enabled, false);
+  const captionBad = await call(env, '/api/app/accessibility/captions/open?caption_status=PAYMENT', {token: login.payload.token});
+  assert.equal(captionBad.response.status, 400);
+  const captionPhoto = await call(env, '/api/app/accessibility/captions/open?photo=1', {token: login.payload.token});
+  assert.equal(captionPhoto.response.status, 400);
+  const captionStorefront = await call(env, '/api/app/accessibility/captions/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(captionStorefront.response.status, 404);
   const created = await call(env, '/api/app/accessibility/media', {
     method: 'POST',
     token: login.payload.token,
@@ -34060,6 +34070,30 @@ test('recorded accessible media is read after the media POST', async () => {
   assert.equal(command.payload.caption_status, 'PUBLISHED');
   assert.equal(command.payload.transcript_status, 'NONE');
   assert.equal(JSON.stringify(command.payload).includes('Sandbox'), false);
+  const captionBuyer = await call(env, '/api/app/accessibility/captions/open?caption_status=PUBLISHED', {token: buyerLogin.payload.token});
+  assert.equal(captionBuyer.response.status, 403);
+  const captionDraft = await call(env, '/api/app/accessibility/captions/open?caption_status=DRAFT', {token: login.payload.token});
+  assert.equal(captionDraft.response.status, 200);
+  assert.deepEqual(captionDraft.payload.items, []);
+  const captionOpen = await call(env, '/api/app/accessibility/captions/open?caption_status=PUBLISHED', {token: login.payload.token});
+  assert.equal(captionOpen.response.status, 200);
+  assert.equal(captionOpen.payload.items.length, 1);
+  assert.equal(captionOpen.payload.items[0].status, 'PUBLISHED');
+  assert.equal(captionOpen.payload.items[0].language_tag, 'en');
+  assert.equal(captionOpen.payload.items[0].caption_status, 'PUBLISHED');
+  assert.equal(captionOpen.payload.items[0].transcript_status, 'NONE');
+  assert.equal(captionOpen.payload.items[0].file_uploaded, false);
+  assert.equal(captionOpen.payload.identity_verification.enabled, false);
+  assert.equal(captionOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(captionOpen.payload.payment_executed, false);
+  assert.equal(captionOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const captionText = JSON.stringify(captionOpen.payload);
+  assert.equal(captionText.includes('Sandbox media'), false);
+  assert.equal(captionText.includes('private-ref'), false);
+  assert.equal(captionText.includes('acc-media'), false);
+  const captionsStill = await call(env, '/api/app/accessibility/captions', {token: login.payload.token});
+  assert.equal(captionsStill.response.status, 200);
+  assert.equal(JSON.stringify(captionsStill.payload).includes('Sandbox media'), true);
 });
 
 test('recorded accessibility fact is read after the fact POST', async () => {

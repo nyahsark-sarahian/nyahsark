@@ -13219,6 +13219,86 @@ test('Rosary accessibility captions keeps the overlay when the closed flags are 
   assert.match(done.status, /Accessibility captions stay on the website Worker/i);
 });
 
+function aiAttemptRow(overrides = {}, omit = []) {
+  const row = {
+    attempt_id: 'attempt-aaaaaaaa',
+    attempt_submitted: false,
+    certificate_issued: false,
+    live_email: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function aiAttemptPayload(overrides = {}, omit = [], item = aiAttemptRow()) {
+  const row = {
+    items: item ? [item] : [],
+    attempt_submitted: false,
+    certificate_issued: false,
+    live_email: false,
+    website_slice: 'after-0176-local',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function aiAttemptCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectAiAttempts() { return payload; }
+    }
+  });
+  return shell.openAiAttempts();
+}
+
+const aiAttemptFlags = [
+  ['attempt_submitted', 'attempt'],
+  ['certificate_issued', 'certificate'],
+  ['live_email', 'email']
+];
+
+for (const [key, label] of aiAttemptFlags) {
+  test(`Rosary AI literacy attempts refuses an empty ${label} flag`, async () => {
+    const done = await aiAttemptCase(aiAttemptPayload({[key]: ''}));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website AI literacy attempts/i);
+  });
+  test(`Rosary AI literacy attempts keeps the overlay when the ${label} flag is omitted`, async () => {
+    const done = await aiAttemptCase(aiAttemptPayload({}, [key]));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /AI literacy attempts stay on the website Worker/i);
+  });
+  test(`Rosary AI literacy attempts refuses an empty ${label} flag on an attempt row`, async () => {
+    const done = await aiAttemptCase(aiAttemptPayload({}, [], aiAttemptRow({[key]: ''})));
+    assert.equal(done.phase, 'error');
+    assert.match(done.error, /website AI literacy attempts/i);
+  });
+  test(`Rosary AI literacy attempts keeps the overlay when an attempt row ${label} flag is omitted`, async () => {
+    const done = await aiAttemptCase(aiAttemptPayload({}, [], aiAttemptRow({}, [key])));
+    assert.equal(done.phase, 'success');
+    assert.match(done.status, /AI literacy attempts stay on the website Worker/i);
+  });
+}
+
+test('Rosary AI literacy attempts keeps the overlay when the closed flags are false', async () => {
+  const done = await aiAttemptCase(aiAttemptPayload({
+    attempt_submitted: false,
+    certificate_issued: false,
+    live_email: false
+  }, [], aiAttemptRow({
+    attempt_submitted: false,
+    certificate_issued: false,
+    live_email: false
+  })));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /AI literacy attempts stay on the website Worker/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

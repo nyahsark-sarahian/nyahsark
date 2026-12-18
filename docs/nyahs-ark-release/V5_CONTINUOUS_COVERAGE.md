@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Artisan settlement reconciliation open list | Artisan settlement reconciliation open list | LOCAL_TESTED |
 | Artisan work progress open list | Artisan work progress open list | LOCAL_TESTED |
 | Artisan assignment offer open list | Artisan assignment offer open list | LOCAL_TESTED |
 | Artisan time entry open list | Artisan time entry open list | LOCAL_TESTED |

@@ -1465,6 +1465,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /\/api\/app\/artisan\/inquiry/);
   assert.match(artisan, /Contact stays encrypted/);
   assert.match(artisan, /settlement-list/);
+  assert.match(artisan, /settlement-open-read-form/);
   assert.match(artisan, /settlement-recorded-read-form/);
   assert.match(artisan, /settlement-command-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/settlements/);
@@ -5147,6 +5148,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     headers: {'content-type': 'application/json'},
     body: '{}'
   }), env)).status, 200);
+  const settlementOpen = await proxyPublicRequest(request('/api/app/artisan/settlements/open?status=RECONCILED'), env);
+  assert.equal(settlementOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/settlements/open');
+  assert.equal(new URL(observed.url).search, '?status=RECONCILED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/settlements/open?status=RECONCILED&foo=1'), env)).status, 404);
   const settlementsList = await proxyPublicRequest(request('/api/app/artisan/settlements'), env);
   assert.equal(settlementsList.status, 200);
   const artisanSettlementRecord = await proxyPublicRequest(

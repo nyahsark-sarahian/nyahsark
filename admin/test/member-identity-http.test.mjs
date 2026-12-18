@@ -40042,6 +40042,23 @@ test('recorded artisan settlement reconciliation is read after the settlement PO
     }
   });
   assert.equal(agreement.response.status, 201);
+  assert.equal((await call(env, '/api/app/artisan/settlements/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/settlements/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/settlements/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/settlements/open?status=READY', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/settlements/open?emergency_dispatch=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/settlements/open?live_email_sent=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/settlements/open?status=RECONCILED&status=DRAFT', {token: login.payload.token})).response.status, 404);
+  const emptySettlementOpen = await call(env, '/api/app/artisan/settlements/open', {token: login.payload.token});
+  assert.equal(emptySettlementOpen.response.status, 200);
+  assert.equal(emptySettlementOpen.payload.items.length, 0);
+  assert.equal(await settlementTotal(), 0);
+  assert.equal(emptySettlementOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptySettlementOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptySettlementOpen.payload.faith_inferred, false);
+  assert.equal(emptySettlementOpen.payload.live_email_sent, false);
+  assert.equal(emptySettlementOpen.payload.payment_executed, false);
+  assert.equal(emptySettlementOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const created = await call(env, '/api/app/artisan/settlements', {
     method: 'POST',
     token: login.payload.token,
@@ -40127,6 +40144,7 @@ test('recorded artisan settlement reconciliation is read after the settlement PO
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await settlementTotal(), 1);
+  assert.equal((await call(env, '/api/app/artisan/settlements/open', {token: buyerLogin.payload.token})).response.status, 403);
   const buyerRead = await call(env, '/api/app/artisan/settlements/recorded?request_id=set-art-http01', {
     token: buyerLogin.payload.token
   });
@@ -40190,6 +40208,44 @@ test('recorded artisan settlement reconciliation is read after the settlement PO
   assert.equal(commandText.includes(stored.id), false);
   assert.equal(commandText.includes(stored.participant_id), false);
   assert.equal(commandText.includes(stored.agreement_id), false);
+  const settlementOpen = await call(env, '/api/app/artisan/settlements/open?status=RECONCILED', {token: login.payload.token});
+  assert.equal(settlementOpen.response.status, 200);
+  assert.equal(settlementOpen.payload.items.length, 1);
+  assert.equal(settlementOpen.payload.items[0].status, 'RECONCILED');
+  assert.equal(settlementOpen.payload.items[0].live_payment_executed, false);
+  assert.equal(settlementOpen.payload.items[0].faith_scope, 'CATHOLIC');
+  assert.equal(settlementOpen.payload.items[0].public, false);
+  assert.equal(settlementOpen.payload.items[0].file_uploaded, false);
+  assert.equal(settlementOpen.payload.items[0].faith_inferred, false);
+  assert.equal(settlementOpen.payload.items[0].teaching_authority, false);
+  assert.equal(settlementOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(settlementOpen.payload.items[0].hebrew_invented, false);
+  assert.equal(settlementOpen.payload.items[0].kyc_live, false);
+  assert.equal(settlementOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(settlementOpen.payload.items[0].live_email, false);
+  assert.equal(settlementOpen.payload.items[0].live_payment, false);
+  const settlementOpenText = JSON.stringify(settlementOpen.payload);
+  assert.equal(settlementOpenText.includes('2500'), false);
+  assert.equal(settlementOpenText.includes('Sandbox period'), false);
+  assert.equal(settlementOpenText.includes('settle-guard-01'), false);
+  assert.equal(settlementOpenText.includes('Sandbox artisan'), false);
+  assert.equal(settlementOpenText.includes('Sandbox agreement'), false);
+  assert.equal(settlementOpenText.includes('artisan-set-'), false);
+  assert.equal(settlementOpenText.includes('artisan-agr-'), false);
+  assert.equal(settlementOpenText.includes('artisan-person-'), false);
+  assert.equal(settlementOpenText.includes(stored.id), false);
+  assert.equal(settlementOpenText.includes(stored.participant_id), false);
+  assert.equal(settlementOpenText.includes(stored.agreement_id), false);
+  assert.equal((await call(env, '/api/app/artisan/settlements/open?status=DRAFT', {token: login.payload.token})).payload.items.length, 0);
+  const existingSettlements = await call(env, '/api/app/artisan/settlements', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingSettlements.payload).includes('Sandbox period'), true);
+  assert.equal(JSON.stringify(existingSettlements.payload).includes('2500'), true);
+  assert.equal(settlementOpen.payload.identity_verification.enabled, false);
+  assert.equal(settlementOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(settlementOpen.payload.faith_inferred, false);
+  assert.equal(settlementOpen.payload.live_email_sent, false);
+  assert.equal(settlementOpen.payload.payment_executed, false);
+  assert.equal(settlementOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded artisan privacy incident is read after the incident POST', async () => {

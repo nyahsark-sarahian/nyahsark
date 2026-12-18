@@ -124,6 +124,9 @@ function rejectGroupWrite(row) {
   if (row?.faith_scope != null && row.faith_scope !== 'CATHOLIC') {
     throw new Error('Rosary app refused a hardware pairing claim.');
   }
+  if (items.some((item) => item?.faith_scope != null && item.faith_scope !== 'CATHOLIC')) {
+    throw new Error('Rosary app refused a hardware pairing claim.');
+  }
   return row;
 }
 

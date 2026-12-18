@@ -6806,6 +6806,127 @@ test('Rosary group join refuses hardware on the write', async () => {
   assert.equal(reads, 0);
 });
 
+test('Rosary group list item refuses an empty faith scope', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          group_kind: 'PRIVATE',
+          status: 'ACTIVE',
+          display_name: 'Evening circle',
+          public_slug: 'evening-circle',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        reads += 1;
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            group_kind: 'PRIVATE',
+            status: 'ACTIVE',
+            display_name: 'Evening circle',
+            public_slug: 'evening-circle',
+            role: 'OWNER',
+            faith_scope: '',
+            hardware: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          group_kind: 'PRIVATE',
+          status: 'ACTIVE',
+          display_name: 'Evening circle',
+          public_slug: 'evening-circle',
+          membership_status: 'ACTIVE',
+          role: 'OWNER',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const created = shell.createGroup();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await created;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware pairing/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary group list item keeps the group when the faith scope is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async createGroup() {
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          group_kind: 'PRIVATE',
+          status: 'ACTIVE',
+          display_name: 'Evening circle',
+          public_slug: 'evening-circle',
+          hardware: false,
+          live_email: false
+        };
+      },
+      async listGroups() {
+        reads += 1;
+        return {
+          items: [{
+            group_id: 'rosary-grp-aaaaaaaa',
+            membership_id: 'rosary-gm-aaaaaaaa',
+            group_kind: 'PRIVATE',
+            status: 'ACTIVE',
+            display_name: 'Evening circle',
+            public_slug: 'evening-circle',
+            role: 'OWNER',
+            hardware: false
+          }]
+        };
+      },
+      async getGroup() {
+        reads += 1;
+        return {
+          group_id: 'rosary-grp-aaaaaaaa',
+          membership_id: 'rosary-gm-aaaaaaaa',
+          group_kind: 'PRIVATE',
+          status: 'ACTIVE',
+          display_name: 'Evening circle',
+          public_slug: 'evening-circle',
+          membership_status: 'ACTIVE',
+          role: 'OWNER',
+          faith_scope: 'CATHOLIC',
+          hardware: false,
+          live_email: false
+        };
+      }
+    }
+  });
+  shell.setGroupName('Evening circle');
+  const done = await shell.createGroup();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Private group created/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary group create list refuses an empty faith scope', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

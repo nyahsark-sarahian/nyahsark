@@ -7311,6 +7311,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.response_sent || payload.live_email) {
       throw new Error('Native app refused website synodal responses.');
     }
+    if (payload.response_sent === '') {
+      throw new Error('Native app refused website synodal responses.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website synodal responses.');
+    }
+    const synodalResponseItems = Array.isArray(payload.items) ? payload.items : [];
+    if (synodalResponseItems.some((item) => item?.response_sent || item?.live_email)) {
+      throw new Error('Native app refused website synodal responses.');
+    }
+    if (synodalResponseItems.some((item) => item?.response_sent === '')) {
+      throw new Error('Native app refused website synodal responses.');
+    }
+    if (synodalResponseItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website synodal responses.');
+    }
     return {route: 'website-synodal-responses', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-translation-terms') {

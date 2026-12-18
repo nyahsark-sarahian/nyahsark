@@ -104,6 +104,12 @@
       <label>Timezone <input name="timezone_label" type="text" required minlength="1" maxlength="80" value="America/New_York"></label>
       <button class="button" type="submit">Save preference</button>
     </form>
+    <form id="adoration-preference-open-read-form" class="panel">
+      <h2>Read visible reminder preferences</h2>
+      <p>Owner only. Lists reminder preferences. The channel, the timing, and the zone stay hidden. No email is sent and no identity check is run.</p>
+      <button class="button" type="submit">Read visible reminder preferences</button>
+      <p id="adoration-preference-open-status" role="status"></p>
+    </form>
     <form id="adoration-preference-recorded-read-form" class="panel">
       <h2>Read a stored reminder preference</h2>
       <p>Owner only. Reads the first stored active preference. Consent stays recorded and the preference stays opted in. The channel, timing, and owner stay hidden.</p>

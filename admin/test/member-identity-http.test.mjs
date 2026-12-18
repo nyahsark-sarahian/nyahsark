@@ -21842,6 +21842,16 @@ test('recorded reminder preference is read after the first preference POST', asy
   });
   assert.equal(blankChannel.response.status, 400);
   assert.equal(await preferenceTotal(), 0);
+  const preferenceEmpty = await call(env, '/api/app/adoration-scheduler/preferences/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(preferenceEmpty.response.status, 200);
+  assert.deepEqual(preferenceEmpty.payload.items, []);
+  assert.equal(preferenceEmpty.payload.identity_verification.enabled, false);
+  const preferenceBad = await call(env, '/api/app/adoration-scheduler/preferences/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(preferenceBad.response.status, 400);
+  const preferencePhoto = await call(env, '/api/app/adoration-scheduler/preferences/open?photo=1', {token: login.payload.token});
+  assert.equal(preferencePhoto.response.status, 400);
+  const preferenceStorefront = await call(env, '/api/app/adoration-scheduler/preferences/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(preferenceStorefront.response.status, 404);
   const body = {
     request_id: 'aprf-art-http1',
     channel_label: 'Parish notice',
@@ -21950,6 +21960,34 @@ test('recorded reminder preference is read after the first preference POST', asy
   assert.equal(command.payload.timezone_label, 'Sandbox zone');
   assert.equal(JSON.stringify(command.payload).includes('Friday timing'), false);
   assert.equal(JSON.stringify(command.payload).includes('Changed notice'), false);
+  const preferenceBuyer = await call(env, '/api/app/adoration-scheduler/preferences/open?status=ACTIVE', {token: buyerLogin.payload.token});
+  assert.equal(preferenceBuyer.response.status, 403);
+  const preferenceOpted = await call(env, '/api/app/adoration-scheduler/preferences/open?status=OPTED_OUT', {token: login.payload.token});
+  assert.equal(preferenceOpted.response.status, 200);
+  assert.deepEqual(preferenceOpted.payload.items, []);
+  const preferenceOpen = await call(env, '/api/app/adoration-scheduler/preferences/open?status=ACTIVE', {token: login.payload.token});
+  assert.equal(preferenceOpen.response.status, 200);
+  assert.equal(preferenceOpen.payload.items.length, 1);
+  assert.equal(preferenceOpen.payload.items[0].status, 'ACTIVE');
+  assert.equal(preferenceOpen.payload.items[0].opted_out, false);
+  assert.equal(preferenceOpen.payload.items[0].consent_given, true);
+  assert.equal(preferenceOpen.payload.items[0].live_email, false);
+  assert.equal(preferenceOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(preferenceOpen.payload.items[0].live_payment, false);
+  assert.equal(preferenceOpen.payload.identity_verification.enabled, false);
+  assert.equal(preferenceOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(preferenceOpen.payload.payment_executed, false);
+  assert.equal(preferenceOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const preferenceText = JSON.stringify(preferenceOpen.payload);
+  assert.equal(preferenceText.includes('Parish notice'), false);
+  assert.equal(preferenceText.includes('Changed notice'), false);
+  assert.equal(preferenceText.includes('Friday timing'), false);
+  assert.equal(preferenceText.includes('Sandbox zone'), false);
+  assert.equal(preferenceText.includes('ado-prf-'), false);
+  assert.equal(preferenceText.includes('legal advice'), false);
+  const preferencesStill = await call(env, '/api/app/adoration-scheduler/preferences', {token: login.payload.token});
+  assert.equal(preferencesStill.response.status, 200);
+  assert.equal(JSON.stringify(preferencesStill.payload).includes('Changed notice'), true);
 });
 
 test('recorded adoration reservation is read after the reservation POST', async () => {

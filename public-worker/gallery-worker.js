@@ -736,6 +736,7 @@ function publicRoute(pathname, method) {
       '/api/app/family/calendar/recorded': ['GET'],
       '/api/app/family/calendar/open': ['GET'],
       '/api/app/family/households': ['GET'],
+      '/api/app/family/households/open': ['GET'],
       '/api/app/family/household': ['GET'],
       '/api/app/family/household/calendar': ['GET', 'POST'],
       '/api/app/family/household/calendar/recorded': ['GET'],
@@ -10631,6 +10632,19 @@ function sanitizedMemberAppSearch(url, method = 'GET') {
       return `?line_id=${encodeURIComponent(lineId)}&storefront_key=${encodeURIComponent(storefrontKey)}`;
     }
     return `?line_id=${encodeURIComponent(lineId)}`;
+  }
+  if (url.pathname === '/api/app/family/households/open') {
+    if (method !== 'GET') return null;
+    const familyId = params.get('family_id');
+    const householdKind = params.get('household_kind');
+    if (!familyId || params.getAll('family_id').length !== 1) return null;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{7,79}$/.test(familyId)) return null;
+    if (params.getAll('household_kind').length > 1) return null;
+    if (householdKind && !['FAMILY_PRIMARY', 'EXTENDED'].includes(householdKind)) return null;
+    if ([...params.keys()].some((key) => key !== 'family_id' && key !== 'household_kind')) return null;
+    const query = new URLSearchParams({family_id: familyId});
+    if (householdKind) query.set('household_kind', householdKind);
+    return `?${query}`;
   }
   if (url.pathname === '/api/app/family/households') {
     const allowed = new Set(['family_id', 'page', 'page_size']);

@@ -844,6 +844,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(family, /\/api\/app\/family\/calendar\/open\?family_id=/);
   assert.match(family, /family-calendar-recorded-read-form/);
   assert.match(family, /family-calendar-command-read-form/);
+  assert.match(family, /family-household-open-read-form/);
+  assert.match(family, /\/api\/app\/family\/households\/open\?family_id=/);
   assert.match(family, /family-household-calendar-recorded-read-form/);
   assert.match(family, /family-household-calendar-command-read-form/);
   assert.match(family, /family-household-memory-recorded-read-form/);
@@ -2905,6 +2907,14 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(new URL(observed.url).pathname, '/api/app/family/space/recorded');
   assert.equal(new URL(observed.url).search, '?request_id=fam-spc-http-01');
   assert.equal((await proxyPublicRequest(request('/api/app/family/space/recorded?request_id=fam-spc-http-01&foo=1'), env)).status, 404);
+  const familyHouseholdOpen = await proxyPublicRequest(
+    request('/api/app/family/households/open?family_id=fam-spc-http01&household_kind=FAMILY_PRIMARY'),
+    env
+  );
+  assert.equal(familyHouseholdOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/family/households/open');
+  assert.equal(new URL(observed.url).search, '?family_id=fam-spc-http01&household_kind=FAMILY_PRIMARY');
+  assert.equal((await proxyPublicRequest(request('/api/app/family/households/open?family_id=fam-spc-http01&household_kind=FAMILY_PRIMARY&foo=1'), env)).status, 404);
   const familySpaceRead = await proxyPublicRequest(
     request('/api/app/family/space?request_id=http-fam-space-0001'),
     env

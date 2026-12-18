@@ -3220,6 +3220,40 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.live_storage || payload.file_bytes_stored || payload.live_email || payload.live_push_sent || payload.listing_status_public) {
       throw new Error('Native app refused FamilyTies live media.');
     }
+    if (payload.live_storage === '') {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
+    if (payload.file_bytes_stored === '') {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
+    if (payload.live_push_sent === '') {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
+    if (payload.listing_status_public === '') {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
+    const mediaItems = Array.isArray(payload.items) ? payload.items : [];
+    if (mediaItems.some((item) => item?.live_storage || item?.file_bytes_stored || item?.live_email || item?.live_push_sent || item?.listing_status_public)) {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
+    if (mediaItems.some((item) => item?.live_storage === '')) {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
+    if (mediaItems.some((item) => item?.file_bytes_stored === '')) {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
+    if (mediaItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
+    if (mediaItems.some((item) => item?.live_push_sent === '')) {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
+    if (mediaItems.some((item) => item?.listing_status_public === '')) {
+      throw new Error('Native app refused FamilyTies live media.');
+    }
     return {route: 'family-media', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'artisan-selling') {

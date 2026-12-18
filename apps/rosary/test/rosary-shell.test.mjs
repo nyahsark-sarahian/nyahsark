@@ -1930,6 +1930,167 @@ test('Rosary memorial screen shows loading then empty', async () => {
   assert.match(done.emptyLabel, /memorial handoff first/i);
 });
 
+function familyMediaRow(overrides = {}, omit = []) {
+  const row = {
+    media_id: 'media-aaaaaaaa',
+    file_bytes_stored: 0,
+    live_storage: false,
+    live_email: false,
+    live_push_sent: false,
+    listing_status_public: false,
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+function familyMediaPayload(overrides = {}, omit = [], item = familyMediaRow()) {
+  const row = {
+    items: item ? [item] : [],
+    file_bytes_stored: 0,
+    live_storage: false,
+    live_email: false,
+    live_push_sent: false,
+    listing_status_public: false,
+    website_slice: '0173',
+    ...overrides
+  };
+  for (const key of omit) delete row[key];
+  return row;
+}
+
+async function familyMediaCase(payload) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async inspectFamilyMedia() { return payload; }
+    }
+  });
+  return shell.openFamilyMedia();
+}
+
+test('Rosary family media refuses an empty storage flag', async () => {
+  const done = await familyMediaCase(familyMediaPayload({live_storage: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /FamilyTies live media/i);
+});
+
+test('Rosary family media keeps the overlay when the storage flag is omitted', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, ['live_storage']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /FamilyTies media is not on this native app/i);
+});
+
+test('Rosary family media refuses an empty stored-bytes flag', async () => {
+  const done = await familyMediaCase(familyMediaPayload({file_bytes_stored: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /FamilyTies live media/i);
+});
+
+test('Rosary family media keeps the overlay when the stored-bytes flag is omitted', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, ['file_bytes_stored']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /FamilyTies media is not on this native app/i);
+});
+
+test('Rosary family media refuses an empty email flag', async () => {
+  const done = await familyMediaCase(familyMediaPayload({live_email: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /FamilyTies live media/i);
+});
+
+test('Rosary family media keeps the overlay when the email flag is omitted', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, ['live_email']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /FamilyTies media is not on this native app/i);
+});
+
+test('Rosary family media refuses an empty push flag', async () => {
+  const done = await familyMediaCase(familyMediaPayload({live_push_sent: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /FamilyTies live media/i);
+});
+
+test('Rosary family media keeps the overlay when the push flag is omitted', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, ['live_push_sent']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /FamilyTies media is not on this native app/i);
+});
+
+test('Rosary family media refuses an empty public listing flag', async () => {
+  const done = await familyMediaCase(familyMediaPayload({listing_status_public: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /FamilyTies live media/i);
+});
+
+test('Rosary family media keeps the overlay when the public listing flag is omitted', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, ['listing_status_public']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /FamilyTies media is not on this native app/i);
+});
+
+test('Rosary family media refuses an empty storage flag on a media row', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, [], familyMediaRow({live_storage: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /FamilyTies live media/i);
+});
+
+test('Rosary family media keeps the overlay when a media row storage flag is omitted', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, [], familyMediaRow({}, ['live_storage'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /FamilyTies media is not on this native app/i);
+});
+
+test('Rosary family media refuses an empty stored-bytes flag on a media row', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, [], familyMediaRow({file_bytes_stored: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /FamilyTies live media/i);
+});
+
+test('Rosary family media keeps the overlay when a media row stored-bytes flag is omitted', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, [], familyMediaRow({}, ['file_bytes_stored'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /FamilyTies media is not on this native app/i);
+});
+
+test('Rosary family media refuses an empty email flag on a media row', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, [], familyMediaRow({live_email: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /FamilyTies live media/i);
+});
+
+test('Rosary family media keeps the overlay when a media row email flag is omitted', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, [], familyMediaRow({}, ['live_email'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /FamilyTies media is not on this native app/i);
+});
+
+test('Rosary family media refuses an empty push flag on a media row', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, [], familyMediaRow({live_push_sent: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /FamilyTies live media/i);
+});
+
+test('Rosary family media keeps the overlay when a media row push flag is omitted', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, [], familyMediaRow({}, ['live_push_sent'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /FamilyTies media is not on this native app/i);
+});
+
+test('Rosary family media refuses an empty public listing flag on a media row', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, [], familyMediaRow({listing_status_public: ''})));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /FamilyTies live media/i);
+});
+
+test('Rosary family media keeps the overlay when a media row public listing flag is omitted', async () => {
+  const done = await familyMediaCase(familyMediaPayload({}, [], familyMediaRow({}, ['listing_status_public'])));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /FamilyTies media is not on this native app/i);
+});
+
 test('Rosary FamilyTies overlay is empty and refuses 0173-0175 paths', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

@@ -8430,6 +8430,22 @@ export async function openClosedWebsiteSurface(kind, client) {
     if (payload.institute_published || payload.live_email) {
       throw new Error('Native app refused website institute lists.');
     }
+    if (payload.institute_published === '') {
+      throw new Error('Native app refused website institute lists.');
+    }
+    if (payload.live_email === '') {
+      throw new Error('Native app refused website institute lists.');
+    }
+    const instituteListItems = Array.isArray(payload.items) ? payload.items : [];
+    if (instituteListItems.some((item) => item?.institute_published || item?.live_email)) {
+      throw new Error('Native app refused website institute lists.');
+    }
+    if (instituteListItems.some((item) => item?.institute_published === '')) {
+      throw new Error('Native app refused website institute lists.');
+    }
+    if (instituteListItems.some((item) => item?.live_email === '')) {
+      throw new Error('Native app refused website institute lists.');
+    }
     return {route: 'website-institute-lists', payload, empty: !(payload.items && payload.items.length)};
   }
   if (kind === 'website-language-contributions') {

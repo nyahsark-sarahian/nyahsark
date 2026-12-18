@@ -288,6 +288,27 @@ document.getElementById('office-form')?.addEventListener('submit', async (event)
   }
 });
 
+document.getElementById('clergy-appointment-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('clergy-appointment-open-status');
+  button.disabled = true;
+  try {
+    const {response, payload} = await authorizedJson('/api/app/clergy-office/appointments/open?status=REQUESTED');
+    if (!requireSession(response, payload)) return;
+    const items = Array.isArray(payload?.items) ? payload.items : null;
+    const safe = items?.every((item) => item?.status === 'REQUESTED' && item?.version === 1 && item?.eligibility_implied === false && item?.confession_content === false && item?.kyc_live === false && item?.live_email === false);
+    if (status) {
+      status.textContent = response.ok && safe && payload.payment_executed === false && payload.identity_verification?.enabled === false
+        ? 'Visible appointment requests keep the window hidden.'
+        : (payload?.error || 'Visible appointment requests could not be read.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('clergy-appointment-recorded-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

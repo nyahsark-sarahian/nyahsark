@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Clergy appointment request open list | Clergy appointment request open list | LOCAL_TESTED |
 | Clergy correspondence open list | Clergy correspondence open list | LOCAL_TESTED |
 | Clergy office task open list | Clergy office task open list | LOCAL_TESTED |
 | Seminary program open list | Seminary program open list | LOCAL_TESTED |

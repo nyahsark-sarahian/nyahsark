@@ -18987,6 +18987,22 @@ test('recorded clergy appointment is read after the appointment POST', async () 
     }
   });
   assert.equal(buyerChanged.response.status, 200);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/open', {token: buyerLogin.payload.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/open?payment_executed=true', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/open?photo=1', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/open?storefront=hebrew', {token: login.payload.token})).response.status, 404);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/open?status=OPEN', {token: login.payload.token})).response.status, 400);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/open?status=REQUESTED&status=CONFIRMED', {token: login.payload.token})).response.status, 404);
+  const emptyAppointmentOpen = await call(env, '/api/app/clergy-office/appointments/open', {token: login.payload.token});
+  assert.equal(emptyAppointmentOpen.response.status, 200);
+  assert.equal(emptyAppointmentOpen.payload.items.length, 0);
+  assert.equal(await appointmentTotal(), 0);
+  assert.equal(emptyAppointmentOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyAppointmentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyAppointmentOpen.payload.faith_inferred, false);
+  assert.equal(emptyAppointmentOpen.payload.live_email_sent, false);
+  assert.equal(emptyAppointmentOpen.payload.payment_executed, false);
+  assert.equal(emptyAppointmentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const buyerPost = await call(env, '/api/app/clergy-office/appointments', {
     method: 'POST',
     token: buyerLogin.payload.token,
@@ -19080,6 +19096,26 @@ test('recorded clergy appointment is read after the appointment POST', async () 
   assert.equal(storedResult.eligibility_implied, false);
   assert.equal(typeof storedResult.requester_subject, 'string');
   assert.equal(hidden.includes(storedResult.requester_subject), false);
+  const appointmentOpen = await call(env, '/api/app/clergy-office/appointments/open?status=REQUESTED', {token: login.payload.token});
+  assert.equal(appointmentOpen.response.status, 200);
+  assert.equal(appointmentOpen.payload.items.length, 2);
+  assert.equal(appointmentOpen.payload.items.every((item) => item.status === 'REQUESTED' && item.version === 1 && item.faith_scope === 'CATHOLIC' && item.eligibility_implied === false && item.confession_content === false && item.public === false && item.file_uploaded === false && item.autonomous === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  const appointmentOpenText = JSON.stringify(appointmentOpen.payload);
+  assert.equal(appointmentOpenText.includes('Sandbox window'), false);
+  assert.equal(appointmentOpenText.includes('Owner window'), false);
+  assert.equal(appointmentOpenText.includes('Parish meeting'), false);
+  assert.equal(appointmentOpenText.includes('caa-apr-'), false);
+  assert.equal(appointmentOpenText.includes('caa-off-'), false);
+  assert.equal(appointmentOpenText.includes(storedResult.requester_subject), false);
+  assert.equal((await call(env, '/api/app/clergy-office/appointments/open?status=CONFIRMED', {token: login.payload.token})).payload.items.length, 0);
+  const existingAppointments = await call(env, '/api/app/clergy-office/appointments', {token: login.payload.token});
+  assert.equal(JSON.stringify(existingAppointments.payload).includes('Parish meeting'), true);
+  assert.equal(appointmentOpen.payload.identity_verification.enabled, false);
+  assert.equal(appointmentOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(appointmentOpen.payload.faith_inferred, false);
+  assert.equal(appointmentOpen.payload.live_email_sent, false);
+  assert.equal(appointmentOpen.payload.payment_executed, false);
+  assert.equal(appointmentOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
 });
 
 test('recorded clergy office is read after the office POST', async () => {

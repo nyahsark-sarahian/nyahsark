@@ -2616,7 +2616,8 @@ export function createOffertoryShell({client, session} = {}) {
           cadenceExact: recorded.cadence,
           parishExact: recorded.parish_id,
           donorExact: recorded.donor_subject,
-          fundExact: recorded.fund_id
+          fundExact: recorded.fund_id,
+          nextDueExact: recorded.next_due_date
         });
         if (selectedPlan?.last_payment_status && selectedPlan.last_payment_status !== 'FAILED') {
           throw new Error('Offertory app refused a charged or emailed response');

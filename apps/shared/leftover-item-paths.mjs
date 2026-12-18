@@ -206,6 +206,7 @@ export const LEFTOVER_ITEM_PATHS = Object.freeze([
   '/api/app/canon-law/dispose/command',
   '/api/app/canon-law/flag',
   '/api/app/canon-law/flags/command',
+  '/api/app/canon-law/flags/recorded',
   '/api/app/canon-law/jurisprudence',
   '/api/app/canon-law/jurisprudence/command',
   '/api/app/canon-law/jurisprudence/recorded',

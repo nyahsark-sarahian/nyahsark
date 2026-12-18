@@ -354,6 +354,27 @@ document.getElementById('plan-recorded-read-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('accommodation-plan-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('accommodation-plan-open-status');
+  button.disabled = true;
+  try {
+    const planStatus = form.elements.status.value;
+    const query = planStatus ? `?status=${encodeURIComponent(planStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/disability-accommodation/plans/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored accommodation plans listed. The reason and timeline stay hidden.'
+        : (payload?.error || 'Stored accommodation plans could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('plan-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

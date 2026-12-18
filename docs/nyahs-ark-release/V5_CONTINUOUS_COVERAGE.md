@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Accommodation plan open list | Accommodation plan open list | LOCAL_TESTED |
 | Rosary participation open list | Rosary participation open list | LOCAL_TESTED |
 | Vault approval open list | Vault approval open list | LOCAL_TESTED |
 | Facilities transition open list | Facilities transition open list | LOCAL_TESTED |

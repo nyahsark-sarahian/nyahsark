@@ -241,6 +241,32 @@ export async function recordAccommodationPlan(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listOwnerAccommodationPlans(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Accommodation plans are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,request_id,decision,reason_summary,delivery_owner_subject,timeline_summary,autonomous,status
+     FROM disability_accommodation_plans
+     WHERE delivery_owner_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      plan_id: row.id,
+      request_id: row.request_id,
+      decision: row.decision,
+      reason_summary: row.reason_summary,
+      delivery_owner_subject: row.delivery_owner_subject,
+      timeline_summary: row.timeline_summary,
+      autonomous: row.autonomous,
+      status: row.status
+    }))
+  };
+}
+
 export async function appealAccommodationDecision(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') {
     throw new HttpError(503, 'Accommodation appeals are temporarily unavailable');

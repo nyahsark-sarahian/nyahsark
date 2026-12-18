@@ -86,6 +86,7 @@ import {openFacilitiesWorkOrder} from '../src/church-facilities-management-servi
 import {transitionFacilitiesWorkOrder} from '../src/church-facilities-management-service.js';
 import {openVaultApprovalRun} from '../src/vault-approval-service.js';
 import {joinRosaryCoordinatedSession} from '../src/rosary-coordinated-session-service.js';
+import {recordAccommodationPlan} from '../src/disability-accommodation-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -61636,4 +61637,82 @@ test('joined Rosary participation is listed while the session is live', async ()
   assert.equal((await call(env, '/api/app/rosary/coordinated-sessions/participations/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/rosary/coordinated-sessions/participations/open?status=JOINED&status=LEFT', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/rosary/coordinated-sessions/participations/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded accommodation plan is listed while the request is approved', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'ap-buyer', role: 'BUYER', prefix: 'ap-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const planTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM disability_accommodation_plans'
+  ).first())?.n || 0);
+  assert.equal(await planTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO disability_accessibility_profiles(
+      id,owner_subject,preferences_summary,barriers_summary,consent_version,diagnosis_captured,status,faith_scope,content_hash
+    ) VALUES('acc-prf-pl1',?,'Local bench preference','','v1',0,'ACTIVE','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  await env.DB.prepare(
+    `INSERT INTO disability_accommodation_requests(
+      id,profile_id,owner_subject,org_id,request_summary,status,faith_scope,content_hash
+    ) VALUES('acc-req-pl1','acc-prf-pl1',?,'acc-org-01','Local bench request','SUBMITTED','CATHOLIC',?)`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/disability-accommodation/plans/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/disability-accommodation/plans/open', {token: buyer.token})).response.status, 403);
+  const created = await recordAccommodationPlan(env.DB, {
+    requestId: 'acc-open-http1',
+    accommodationRequestId: 'acc-req-pl1',
+    decision: 'APPROVED',
+    reasonSummary: 'Local bench reason',
+    timelineSummary: 'Local bench timeline'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'RECORDED');
+  assert.equal(created.decision, 'APPROVED');
+  assert.equal(created.autonomous, false);
+  assert.equal(await planTotal(), 1);
+  const request = await env.DB.prepare(
+    'SELECT status FROM disability_accommodation_requests WHERE id=?'
+  ).bind('acc-req-pl1').first();
+  assert.equal(request.status, 'APPROVED');
+  const stored = await env.DB.prepare(
+    'SELECT status, autonomous, reason_summary FROM disability_accommodation_plans WHERE id=?'
+  ).bind(created.plan_id).first();
+  assert.equal(stored.status, 'RECORDED');
+  assert.equal(Number(stored.autonomous), 0);
+  assert.equal(stored.reason_summary, 'Local bench reason');
+  const open = await call(env, '/api/app/disability-accommodation/plans/open?status=RECORDED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'RECORDED');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  await env.DB.prepare(
+    `INSERT INTO disability_accommodation_plans(
+      id,request_id,decision,reason_summary,delivery_owner_subject,timeline_summary,autonomous,status,faith_scope,content_hash
+    ) VALUES('acc-pln-oth1','acc-req-pl1','APPROVED','Other bench reason','other-acc-1','Other timeline',0,'RECORDED','CATHOLIC',?)`
+  ).bind(hash).run();
+  const still = await call(env, '/api/app/disability-accommodation/plans/open?status=RECORDED', {token: ownerToken});
+  assert.equal(still.payload.items.length, 1);
+  const hidden = JSON.stringify(still.payload);
+  assert.equal(hidden.includes(created.plan_id), false);
+  assert.equal(hidden.includes('acc-req-pl1'), false);
+  assert.equal(hidden.includes('Local bench reason'), false);
+  assert.equal(hidden.includes('Local bench timeline'), false);
+  assert.equal(hidden.includes('Other bench reason'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes('other-acc-1'), false);
+  const superseded = await call(env, '/api/app/disability-accommodation/plans/open?status=SUPERSEDED', {token: ownerToken});
+  assert.equal(superseded.response.status, 200);
+  assert.equal(superseded.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/disability-accommodation/plans/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/plans/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/disability-accommodation/plans/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/plans/open?status=RECORDED&status=SUPERSEDED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/disability-accommodation/plans/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

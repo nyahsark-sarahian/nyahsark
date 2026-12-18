@@ -141,6 +141,19 @@
       </label>
       <button class="button" type="submit">Read stored plan</button>
     </form>
+    <form id="accommodation-plan-open-read-form" class="panel">
+      <h2>List visible accommodation plans</h2>
+      <p>Owner only. Lists stored recorded accommodation plans. The reason and timeline stay hidden. The plan stays recorded. The request stays approved. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="RECORDED">Recorded</option>
+          <option value="SUPERSEDED">Superseded</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List recorded plans</button>
+      <p id="accommodation-plan-open-status" role="status"></p>
+    </form>
     <form id="plan-command-read-form" class="panel">
       <label>Recorded request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

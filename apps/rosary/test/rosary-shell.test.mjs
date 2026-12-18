@@ -1624,6 +1624,54 @@ test('Rosary groups screen shows loading then success', async () => {
   assert.match(done.emptyLabel, /prayer group/i);
 });
 
+async function openCapabilityCase(row) {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async getCapability() { return row; }
+    }
+  });
+  return shell.openCapability('ros-cap-aaaaaaaa');
+}
+
+test('Rosary capability screen refuses an empty hardware flag', async () => {
+  const done = await openCapabilityCase(capabilityItem({hardware: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary capability screen keeps the capability when the hardware flag is omitted', async () => {
+  const done = await openCapabilityCase(capabilityItem({}, ['hardware']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported capability/i);
+});
+
+test('Rosary capability screen refuses an empty lighting flag', async () => {
+  const done = await openCapabilityCase(capabilityItem({lighting: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary capability screen keeps the capability when the lighting flag is omitted', async () => {
+  const done = await openCapabilityCase(capabilityItem({}, ['lighting']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported capability/i);
+});
+
+test('Rosary capability screen refuses an empty illumination flag', async () => {
+  const done = await openCapabilityCase(capabilityItem({illuminated: ''}));
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+});
+
+test('Rosary capability screen keeps the capability when the illumination flag is omitted', async () => {
+  const done = await openCapabilityCase(capabilityItem({}, ['illuminated']));
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Supported capability/i);
+});
+
 test('Rosary capability screen shows loading then error', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});

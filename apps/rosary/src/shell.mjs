@@ -3019,6 +3019,15 @@ export function createRosaryShell({session, client} = {}) {
         if (selectedCapability.hardware || selectedCapability.illuminated || selectedCapability.lighting) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (selectedCapability.hardware === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedCapability.lighting === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (selectedCapability.illuminated === '') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         route = 'capability';
         phase = selectedCapability?.capability_id ? 'success' : 'empty';
         status = selectedCapability?.capability_id

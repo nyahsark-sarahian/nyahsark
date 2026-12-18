@@ -26456,6 +26456,60 @@ test('Rosary offline reconcile refuses a moved bead', async () => {
   assert.equal(reads, 1);
 });
 
+test('Rosary offline reconcile refuses an empty mystery', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1};
+      },
+      async reconcilePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', hardware: false, illuminated: false, live_email: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1, bead_index: 0, mystery_set: ''};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const done = await shell.reconcileOffline();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 1);
+});
+
+test('Rosary offline reconcile keeps the session when the receipt mystery is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1};
+      },
+      async reconcilePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', hardware: false, illuminated: false, live_email: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1, bead_index: 0};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const done = await shell.reconcileOffline();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Offline checkpoint reconciled/i);
+  assert.equal(reads, 2);
+});
+
 test('Rosary offline reconcile reload refuses a changed mystery', async () => {
   const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
   session.signIn({displayName: 'Maria'});
@@ -26511,6 +26565,64 @@ test('Rosary offline reconcile refuses an empty session id', async () => {
   assert.equal(done.phase, 'error');
   assert.match(done.error, /hardware lighting/i);
   assert.equal(reads, 1);
+});
+
+test('Rosary offline reconcile reload refuses an empty session id', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1}
+          : {session_id: '', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1};
+      },
+      async reconcilePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', hardware: false, illuminated: false, live_email: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1, bead_index: 0, mystery_set: 'JOYFUL'};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const done = await shell.reconcileOffline();
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /hardware lighting/i);
+  assert.equal(reads, 2);
+});
+
+test('Rosary offline reconcile reload stays empty when the session id is omitted', async () => {
+  const session = createLocalSession({appId: 'rosary', storage: memoryStorage()});
+  session.signIn({displayName: 'Maria'});
+  let reads = 0;
+  const shell = createRosaryShell({
+    session,
+    client: {
+      async startPrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1};
+      },
+      async getPrayer() {
+        reads += 1;
+        return reads === 1
+          ? {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, content_version: 1}
+          : {status: 'ACTIVE', mystery_set: 'JOYFUL', bead_index: 0, illuminated: false, hardware: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1};
+      },
+      async reconcilePrayer() {
+        return {session_id: 'rosary-pry-aaaaaaaa', status: 'ACTIVE', hardware: false, illuminated: false, live_email: false, offline_checkpoint: true, reconciled_offline: true, content_version: 1, bead_index: 0, mystery_set: 'JOYFUL'};
+      }
+    }
+  });
+  await shell.startPray();
+  assert.equal(reads, 1);
+  const done = await shell.reconcileOffline();
+  assert.equal(done.phase, 'empty');
+  assert.match(done.status, /Start a prayer session first/i);
+  assert.equal(reads, 2);
 });
 
 test('Rosary offline reconcile keeps the session when the receipt session id is omitted', async () => {

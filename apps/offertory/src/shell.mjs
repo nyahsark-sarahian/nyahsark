@@ -2924,6 +2924,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (cleared?.privacy_visibility && homeParish?.privacy_visibility && homeParish.privacy_visibility !== cleared.privacy_visibility) {
           throw new Error('Offertory app refused a canonical registration claim.');
         }
+        if (cleared?.privacy_visibility != null && homeParish?.privacy_visibility != null && homeParish.privacy_visibility !== cleared.privacy_visibility) {
+          throw new Error('Offertory app refused a canonical registration claim.');
+        }
         const saved = await client.listSavedParishes();
         if (cleared?.account_subject && saved?.account_subject && saved.account_subject !== cleared.account_subject) {
           throw new Error('Offertory app refused a canonical registration claim.');

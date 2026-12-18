@@ -82044,6 +82044,58 @@ test('Offertory home clear list keeps the parish when staff access is omitted', 
   assert.match(done.status, /Home parish cleared/i);
 });
 
+test('Offertory home clear home refuses an empty visibility', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async clearHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: null, privacy_visibility: 'PRIVATE', grants_staff_access: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: null, privacy_visibility: '', grants_staff_access: false, canonical_registration: false};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: 'member-aaaaaaaa', items: [{parish_id: 'parish-aaaaaaaa'}]};
+      }
+    }
+  });
+  const cleared = shell.clearHomeParish();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await cleared;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(lists, 0);
+});
+
+test('Offertory home clear home keeps the visibility when the visibility is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let lists = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async clearHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: null, privacy_visibility: 'PRIVATE', grants_staff_access: false, canonical_registration: false};
+      },
+      async getHomeParish() {
+        return {account_subject: 'member-aaaaaaaa', home_parish_id: null, grants_staff_access: false, canonical_registration: false};
+      },
+      async listSavedParishes() {
+        lists += 1;
+        return {account_subject: 'member-aaaaaaaa', items: [{parish_id: 'parish-aaaaaaaa'}]};
+      }
+    }
+  });
+  const done = await shell.clearHomeParish();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Home parish cleared/i);
+  assert.equal(lists, 1);
+});
+
 test('Offertory home clear home refuses a public visibility', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

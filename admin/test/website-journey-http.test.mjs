@@ -82,6 +82,7 @@ import {transitionPreservationNeed} from '../src/catholic-heritage-preservation-
 import {verifyTranscriptionSegment} from '../src/ecclesiastical-archive-verification-service.js';
 import {addAppointmentDossierDocument} from '../src/ecclesiastical-appointment-dossiers-service.js';
 import {acceptFamilyInvitation} from '../src/family-invitation-service.js';
+import {openFacilitiesWorkOrder} from '../src/church-facilities-management-service.js';
 import {createEvangelResearchPacket} from '../src/catholic-evangelization-assistant-service.js';
 import {recordSafeguardingReferral} from '../src/safeguarding-service.js';
 import {createClergyCorrespondenceDraft} from '../src/clergy-administrative-assistant-service.js';
@@ -61309,4 +61310,80 @@ test('accepted family invitation is listed as an active membership', async () =>
   assert.equal((await call(env, '/api/app/family/memberships/open?status=ACTIVE&status=REVOKED', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/family/memberships/open?payment_executed=true', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/family/memberships/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('opened facilities work order is listed while the report is triaged', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'fw-buyer', role: 'BUYER', prefix: 'fw-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const hash = 'ab'.repeat(32);
+  const orderTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM facilities_work_orders'
+  ).first())?.n || 0);
+  assert.equal(await orderTotal(), 0);
+  await env.DB.prepare(
+    `INSERT INTO facilities_maintenance_reports(
+      id,public_slug,site_label,asset_label,category_label,description_text,urgency_label,safety_notice,
+      reporter_subject,status,faith_scope,content_hash
+    ) VALUES(
+      'fac-rpt-wo1','chapel-bench-wo','Chapel bench site','Chapel bench asset','Roof',
+      'Local bench description','Routine','Local bench notice',?,'SUBMITTED','CATHOLIC',?
+    )`
+  ).bind(ownerSubject, hash).run();
+  const empty = await call(env, '/api/app/facilities-management/work-orders/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.emergency_dispatch, false);
+  assert.equal((await call(env, '/api/app/facilities-management/work-orders/open', {token: buyer.token})).response.status, 403);
+  const created = await openFacilitiesWorkOrder(env.DB, {
+    requestId: 'fac-open-http1',
+    reportId: 'fac-rpt-wo1',
+    authorizationApproved: true,
+    assigneeLabel: 'Local bench assignee',
+    estimateLabel: 'Local bench estimate',
+    partsLabel: 'Local bench parts',
+    inspectionEvidence: 'Local bench evidence'
+  }, {subject: ownerSubject, ownerSubject});
+  assert.equal(created.status, 'OPEN');
+  assert.equal(created.authorization_approved, true);
+  assert.equal(await orderTotal(), 1);
+  const report = await env.DB.prepare(
+    'SELECT status FROM facilities_maintenance_reports WHERE id=?'
+  ).bind('fac-rpt-wo1').first();
+  assert.equal(report.status, 'TRIAGED');
+  const order = await env.DB.prepare(
+    'SELECT status, assignee_label, parts_label FROM facilities_work_orders WHERE id=?'
+  ).bind(created.work_order_id).first();
+  assert.equal(order.status, 'OPEN');
+  assert.equal(order.assignee_label, 'Local bench assignee');
+  assert.equal(order.parts_label, 'Local bench parts');
+  const open = await call(env, '/api/app/facilities-management/work-orders/open?status=OPEN', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'OPEN');
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.emergency_dispatch, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.work_order_id), false);
+  assert.equal(hidden.includes('fac-rpt-wo1'), false);
+  assert.equal(hidden.includes('Local bench assignee'), false);
+  assert.equal(hidden.includes('Local bench estimate'), false);
+  assert.equal(hidden.includes('Local bench parts'), false);
+  assert.equal(hidden.includes('Local bench evidence'), false);
+  assert.equal(hidden.includes('Chapel bench site'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  const progressing = await call(env, '/api/app/facilities-management/work-orders/open?status=IN_PROGRESS', {token: ownerToken});
+  assert.equal(progressing.response.status, 200);
+  assert.equal(progressing.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/facilities-management/work-orders/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/work-orders/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/work-orders/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/work-orders/open?status=OPEN&status=CLOSED', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/facilities-management/work-orders/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/facilities-management/work-orders/open?emergency_dispatch=true', {token: ownerToken})).response.status, 400);
 });

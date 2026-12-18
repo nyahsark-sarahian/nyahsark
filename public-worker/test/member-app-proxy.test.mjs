@@ -2743,6 +2743,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(facilitiesPages, /facilities-report-recorded-read-form/);
   assert.match(facilitiesPages, /report-command-read-form/);
   assert.match(facilitiesPages, /work-order-command-read-form/);
+  assert.match(facilitiesPages, /id="facilities-work-order-open-read-form"/);
+  assert.match(facilitiesPages, /\/api\/app\/facilities-management\/work-orders\/open/);
   assert.match(facilitiesPages, /transition-command-read-form/);
   assert.match(facilitiesPages, /facilities-meter-open-read-form/);
   assert.match(facilitiesPages, /\/api\/app\/facilities-management\/meters\/open\?status=ACTIVE/);
@@ -12370,6 +12372,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/transitions/command?request_id=http-fac-trn-000000001&foo=1'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/transitions/command'), env)).status, 404);
   assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/transitions?request_id=http-fac-trn-000000001'), env)).status, 404);
+  const facilitiesWorkOrderOpen = await proxyPublicRequest(request('/api/app/facilities-management/work-orders/open?status=OPEN'), env);
+  assert.equal(facilitiesWorkOrderOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/work-orders/open');
+  assert.equal(new URL(observed.url).search, '?status=OPEN');
+  assert.equal((await proxyPublicRequest(request('/api/app/facilities-management/work-orders/open?foo=1'), env)).status, 404);
   const facilitiesWorkOrderCommand = await proxyPublicRequest(request('/api/app/facilities-management/work-orders/command?request_id=http-fac-wo-000000001'), env);
   assert.equal(facilitiesWorkOrderCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/facilities-management/work-orders/command');

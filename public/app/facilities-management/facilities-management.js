@@ -191,6 +191,27 @@ document.getElementById('report-form')?.addEventListener('submit', async (event)
   'report_id');
 });
 
+document.getElementById('facilities-work-order-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const status = document.getElementById('facilities-work-order-open-status');
+  button.disabled = true;
+  try {
+    const workStatus = form.elements.status.value;
+    const query = workStatus ? `?status=${encodeURIComponent(workStatus)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/facilities-management/work-orders/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (status) {
+      status.textContent = response.ok
+        ? 'Stored work orders listed. The assignee, estimate, and parts stay hidden.'
+        : (payload?.error || 'Stored work orders could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('work-order-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

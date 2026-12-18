@@ -128,6 +128,30 @@ export async function openFacilitiesWorkOrder(database, input, actor) {
   return {...result, idempotent: false};
 }
 
+export async function listFacilitiesWorkOrders(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Work orders are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,report_id,assignee_label,estimate_label,parts_label,inspection_evidence,status
+     FROM facilities_work_orders
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      work_order_id: row.id,
+      report_id: row.report_id,
+      assignee_label: row.assignee_label,
+      estimate_label: row.estimate_label,
+      parts_label: row.parts_label,
+      inspection_evidence: row.inspection_evidence,
+      status: row.status
+    }))
+  };
+}
+
 export async function transitionFacilitiesWorkOrder(database, input, actor) {
   if (!database?.prepare || typeof database.batch !== 'function') throw new HttpError(503, 'Work order transitions are temporarily unavailable');
   requireOwner(actor);

@@ -71,6 +71,21 @@
       <label>Parts <input name="parts_label" type="text" required minlength="1" maxlength="400"></label>
       <button class="button" type="submit">Open work order</button>
     </form>
+    <form id="facilities-work-order-open-read-form" class="panel">
+      <h2>List visible work orders</h2>
+      <p>Owner only. Lists stored open work orders. The assignee, estimate, and parts stay hidden. The work order stays open. The report stays triaged. Emergency dispatch stays off. Payments stay off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="OPEN">Open</option>
+          <option value="IN_PROGRESS">In progress</option>
+          <option value="INSPECTING">Inspecting</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List open work orders</button>
+      <p id="facilities-work-order-open-status" role="status"></p>
+    </form>
     <form id="work-order-command-read-form" class="panel">
       <label>Work order request
         <input name="request_id" type="text" required minlength="8" maxlength="80" autocomplete="off">

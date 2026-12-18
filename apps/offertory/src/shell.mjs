@@ -4974,6 +4974,9 @@ export function createOffertoryShell({client, session} = {}) {
         if ((listed.dedication_visibility && listed.dedication_visibility !== 'PRIVATE') || listed.dedication_consent_recorded === false) {
           throw new Error('Offertory app refused a public memorial dedication.');
         }
+        if (listed.dedication_consent_recorded === '') {
+          throw new Error('Offertory app refused a public memorial dedication.');
+        }
         if (listed.dedication_visibility != null && listed.dedication_visibility !== 'PRIVATE') {
           throw new Error('Offertory app refused a public memorial dedication.');
         }
@@ -4997,6 +5000,9 @@ export function createOffertoryShell({client, session} = {}) {
         }
         memorials = Array.isArray(listed.items) ? listed.items : [];
         if (memorials.some((item) => (item?.dedication_visibility && item.dedication_visibility !== 'PRIVATE') || item?.dedication_consent_recorded === false)) {
+          throw new Error('Offertory app refused a public memorial dedication.');
+        }
+        if (memorials.some((item) => item?.dedication_consent_recorded === '')) {
           throw new Error('Offertory app refused a public memorial dedication.');
         }
         if (memorials.some((item) => item?.dedication_visibility != null && item.dedication_visibility !== 'PRIVATE')) {

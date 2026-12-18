@@ -107258,3 +107258,56 @@ test('Offertory parish removal keeps the list when the home stays cleared', asyn
   assert.equal(done.phase, 'empty');
   assert.match(done.status, /Saved parish removed/i);
 });
+
+async function memorialListCase(listExtra, items) {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async createMemorial() { return memorialCreated({}); },
+      async listMemorials() {
+        return Object.assign({
+          items,
+          dedication_visibility: 'PRIVATE',
+          dedication_consent_recorded: true,
+          charged: false,
+          live_email: false
+        }, listExtra);
+      },
+      async getMemorial() { return memorialCreated({}); }
+    }
+  });
+  return shell.submitMemorial();
+}
+
+test('Offertory memorial list refuses an empty consent flag', async () => {
+  const done = await memorialListCase({dedication_consent_recorded: ''}, []);
+  assert.equal(done.phase, 'error');
+  assert.equal(done.route, 'memorial');
+  assert.match(done.error, /public memorial dedication/i);
+});
+
+test('Offertory memorial list keeps the contribution when the consent flag is omitted', async () => {
+  const done = await memorialListCase({dedication_consent_recorded: undefined}, []);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Uncharged memorial contribution recorded/i);
+});
+
+test('Offertory memorial list item refuses an empty consent flag', async () => {
+  const done = await memorialListCase({}, [memorialCreated({dedication_consent_recorded: ''})]);
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /public memorial dedication/i);
+});
+
+test('Offertory memorial list item keeps the contribution when the consent flag is omitted', async () => {
+  const done = await memorialListCase({}, [memorialCreated({dedication_consent_recorded: undefined})]);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Dedication stays PRIVATE/i);
+});
+
+test('Offertory memorial list keeps the contribution when consent stays recorded', async () => {
+  const done = await memorialListCase({}, [memorialCreated({})]);
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Nothing was charged/i);
+});

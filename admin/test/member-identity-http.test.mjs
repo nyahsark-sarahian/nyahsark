@@ -8843,6 +8843,16 @@ test('recorded liturgy norm is read after the norm POST', async () => {
   });
   assert.equal(buyerPost.response.status, 403);
   assert.equal(await normTotal(), 0);
+  const liturgyNormEmpty = await call(env, '/api/app/liturgical-rubrics/norms/open?status=VERIFIED', {token: login.payload.token});
+  assert.equal(liturgyNormEmpty.response.status, 200);
+  assert.deepEqual(liturgyNormEmpty.payload.items, []);
+  assert.equal(liturgyNormEmpty.payload.identity_verification.enabled, false);
+  const liturgyNormBad = await call(env, '/api/app/liturgical-rubrics/norms/open?status=PAYMENT', {token: login.payload.token});
+  assert.equal(liturgyNormBad.response.status, 400);
+  const liturgyNormPhoto = await call(env, '/api/app/liturgical-rubrics/norms/open?photo=1', {token: login.payload.token});
+  assert.equal(liturgyNormPhoto.response.status, 400);
+  const liturgyNormStorefront = await call(env, '/api/app/liturgical-rubrics/norms/open?storefront=hebrew', {token: login.payload.token});
+  assert.equal(liturgyNormStorefront.response.status, 404);
   const emptyTitle = await call(env, '/api/app/liturgical-rubrics/norms', {
     method: 'POST',
     token: login.payload.token,
@@ -8962,6 +8972,42 @@ test('recorded liturgy norm is read after the norm POST', async () => {
   ).bind(created.payload.norm_id).first();
   assert.equal(storedNorm?.status, 'VERIFIED');
   assert.equal(storedNorm?.effective_status, 'EFFECTIVE');
+  const liturgyNormBuyer = await call(env, '/api/app/liturgical-rubrics/norms/open?status=VERIFIED', {token: buyerLogin.payload.token});
+  assert.equal(liturgyNormBuyer.response.status, 403);
+  const liturgyNormWithdrawn = await call(env, '/api/app/liturgical-rubrics/norms/open?status=WITHDRAWN', {token: login.payload.token});
+  assert.equal(liturgyNormWithdrawn.response.status, 200);
+  assert.deepEqual(liturgyNormWithdrawn.payload.items, []);
+  const liturgyNormOpen = await call(env, '/api/app/liturgical-rubrics/norms/open?status=VERIFIED', {token: login.payload.token});
+  assert.equal(liturgyNormOpen.response.status, 200);
+  assert.equal(liturgyNormOpen.payload.items.length, 2);
+  assert.equal(liturgyNormOpen.payload.items.filter((item) => item.effective_status === 'EFFECTIVE').length, 1);
+  assert.equal(liturgyNormOpen.payload.items.filter((item) => item.effective_status === 'SUPERSEDED').length, 1);
+  assert.equal(liturgyNormOpen.payload.items.every((item) => item.status === 'VERIFIED'), true);
+  assert.equal(liturgyNormOpen.payload.items[0].silent_jurisdiction, false);
+  assert.equal(liturgyNormOpen.payload.items[0].validity_guaranteed, false);
+  assert.equal(liturgyNormOpen.payload.items[0].sacrament_validity, false);
+  assert.equal(liturgyNormOpen.payload.items[0].emergency_dispatch, false);
+  assert.equal(liturgyNormOpen.payload.items[0].live_email, false);
+  assert.equal(liturgyNormOpen.payload.items[0].autonomous_theology, false);
+  assert.equal(liturgyNormOpen.payload.items[0].live_payment, false);
+  assert.equal(liturgyNormOpen.payload.identity_verification.enabled, false);
+  assert.equal(liturgyNormOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(liturgyNormOpen.payload.payment_executed, false);
+  assert.equal(liturgyNormOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const liturgyNormText = JSON.stringify(liturgyNormOpen.payload);
+  assert.equal(liturgyNormText.includes('Sandbox norm'), false);
+  assert.equal(liturgyNormText.includes('sandbox-norm'), false);
+  assert.equal(liturgyNormText.includes('Sandbox older'), false);
+  assert.equal(liturgyNormText.includes('Sandbox celebration'), false);
+  assert.equal(liturgyNormText.includes('Sandbox rite'), false);
+  assert.equal(liturgyNormText.includes('Sandbox jurisdiction'), false);
+  assert.equal(liturgyNormText.includes('Sandbox edition'), false);
+  assert.equal(liturgyNormText.includes('Sandbox authority'), false);
+  assert.equal(liturgyNormText.includes('lit-nrm-'), false);
+  assert.equal(liturgyNormText.includes('legal advice'), false);
+  const liturgyNormsStill = await call(env, '/api/app/liturgical-rubrics/norms', {token: login.payload.token});
+  assert.equal(liturgyNormsStill.response.status, 200);
+  assert.equal(JSON.stringify(liturgyNormsStill.payload).includes('Sandbox norm'), true);
 });
 
 test('recorded homily packet is read after the packet POST', async () => {

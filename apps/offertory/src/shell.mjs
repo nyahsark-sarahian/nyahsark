@@ -3300,6 +3300,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (failed.parish_id && selectedIntent?.parish_id && selectedIntent.parish_id !== failed.parish_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (failed.parish_id != null && selectedIntent?.parish_id != null && selectedIntent.parish_id !== failed.parish_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (failed.fund_id && selectedIntent?.fund_id && selectedIntent.fund_id !== failed.fund_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

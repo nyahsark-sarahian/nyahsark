@@ -785,6 +785,9 @@ export function createOffertoryShell({client, session} = {}) {
       if (expected.action && selectedPlan?.action && selectedPlan.action !== expected.action) {
         throw new Error('Offertory app refused a charged or emailed response');
       }
+      if (expected.action != null && selectedPlan?.action != null && selectedPlan.action !== expected.action) {
+        throw new Error('Offertory app refused a charged or emailed response');
+      }
       route = 'plan';
       phase = 'success';
     } else {

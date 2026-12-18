@@ -1517,6 +1517,8 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(artisan, /support-message-command-read-form/);
   assert.match(artisan, /support-message-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/support-messages/);
+  assert.match(artisan, /sandbox-order-open-read-form/);
+  assert.match(artisan, /\/api\/app\/artisan\/artifacts\/sandbox-orders\/open/);
   assert.match(artisan, /publication-open-read-form/);
   assert.match(artisan, /\/api\/app\/artisan\/artifacts\/publications\/open/);
   assert.match(artisan, /artifact-open-read-form/);
@@ -2935,6 +2937,11 @@ test('member listing, folder, and submission searches fail closed except exact T
     }),
     env
   )).status, 404);
+  const sandboxOrderOpen = await proxyPublicRequest(request('/api/app/artisan/artifacts/sandbox-orders/open?status=SANDBOX_PREPARED'), env);
+  assert.equal(sandboxOrderOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/artisan/artifacts/sandbox-orders/open');
+  assert.equal(new URL(observed.url).search, '?status=SANDBOX_PREPARED');
+  assert.equal((await proxyPublicRequest(request('/api/app/artisan/artifacts/sandbox-orders/open?foo=1'), env)).status, 404);
   const publicationOpen = await proxyPublicRequest(request('/api/app/artisan/artifacts/publications/open?status=DRAFT'), env);
   assert.equal(publicationOpen.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/artisan/artifacts/publications/open');

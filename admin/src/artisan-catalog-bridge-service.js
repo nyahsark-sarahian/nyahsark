@@ -472,3 +472,30 @@ export async function listArtisanCatalogPublications(database, actor) {
     }))
   };
 }
+
+export async function listArtisanSandboxOrders(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Artisan catalog bridge is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,publication_id,order_ref,status,amount_cents,storefront_key
+     FROM artisan_catalog_sandbox_orders
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).all();
+  return {
+    live_charge_executed: false,
+    payment_executed: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      sandbox_order_id: row.id,
+      publication_id: row.publication_id,
+      order_ref: row.order_ref,
+      status: row.status,
+      amount_cents: Number(row.amount_cents),
+      storefront_key: row.storefront_key,
+      live_charge_executed: false,
+      payment_executed: false
+    }))
+  };
+}

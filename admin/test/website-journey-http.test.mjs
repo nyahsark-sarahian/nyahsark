@@ -41,6 +41,7 @@ import {
 } from '../src/storefront-customer-order-service.js';
 import {createArtisanArtifact} from '../src/artisan-catalog-bridge-service.js';
 import {createArtisanCatalogPublication} from '../src/artisan-catalog-bridge-service.js';
+import {advanceArtisanCatalogPublication, clearArtisanArtifactRights, createArtisanSandboxOrder} from '../src/artisan-catalog-bridge-service.js';
 import {createParishServiceCategory} from '../src/parish-assistance-category-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
@@ -56891,4 +56892,128 @@ test('recorded recording preview is listed after the preview', async () => {
   assert.equal((await call(env, '/api/app/family/tv/rooms/recording-preview/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/family/tv/rooms/recording-preview/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/family/tv/rooms/recording-preview/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded sandbox order is listed after the order', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'sandbox-buyer', role: 'BUYER', prefix: 'sandbox-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const actor = {subject: ownerSubject, ownerSubject};
+  const orderTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM artisan_catalog_sandbox_orders'
+  ).first())?.n || 0);
+  assert.equal(await orderTotal(), 0);
+  const empty = await call(env, '/api/app/artisan/artifacts/sandbox-orders/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_charge_executed, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/sandbox-orders/open', {token: buyer.token})).response.status, 403);
+  const person = await createArtisanParticipantProfile(env.DB, {
+    requestId: 'sandbox-open-person1',
+    displayName: 'Sandbox bench person',
+    communicationPreference: 'assisted'
+  }, actor);
+  const assignment = await createArtisanAssignment(env.DB, {
+    requestId: 'sandbox-open-assign1',
+    participantId: person.participant_id,
+    title: 'Sandbox bench assignment'
+  }, actor);
+  await respondToArtisanAssignment(env.DB, {
+    requestId: 'sandbox-open-accept1',
+    assignmentId: assignment.assignment_id,
+    action: 'ACCEPT'
+  }, actor);
+  const received = await createArtisanSubmission(env.DB, {
+    requestId: 'sandbox-open-submit1',
+    assignmentId: assignment.assignment_id,
+    note: 'Sandbox catalog candidate'
+  }, actor);
+  await reviewArtisanSubmission(env.DB, {
+    requestId: 'sandbox-open-review1',
+    submissionId: received.submission_id,
+    decision: 'APPROVE',
+    feedback: 'Meets the local rubric',
+    rubricVersion: 'qc-rubric-v1'
+  }, actor);
+  const artifact = await createArtisanArtifact(env.DB, {
+    requestId: 'sandbox-open-artf1',
+    submissionId: received.submission_id,
+    title: 'Sandbox practice panel'
+  }, actor);
+  const publication = await createArtisanCatalogPublication(env.DB, {
+    requestId: 'sandbox-open-pub1',
+    artifactId: artifact.artifact_id,
+    storefrontKey: 'CATHOLIC_CHRISTIAN',
+    contentClassification: 'NEUTRAL',
+    publicTitle: 'Sandbox practice panel'
+  }, actor);
+  await clearArtisanArtifactRights(env.DB, {
+    requestId: 'sandbox-open-rights1',
+    artifactId: artifact.artifact_id
+  }, actor);
+  let current = publication;
+  for (const requestId of [
+    'sandbox-open-adv1',
+    'sandbox-open-adv2',
+    'sandbox-open-adv3',
+    'sandbox-open-adv4'
+  ]) {
+    current = await advanceArtisanCatalogPublication(env.DB, {
+      requestId,
+      publicationId: publication.publication_id
+    }, actor);
+  }
+  assert.equal(current.status, 'PUBLISHED');
+  const created = await createArtisanSandboxOrder(env.DB, {
+    requestId: 'sandbox-open-http1',
+    publicationId: publication.publication_id,
+    amountCents: 2500
+  }, actor);
+  assert.equal(created.status, 'SANDBOX_PREPARED');
+  assert.equal(created.live_charge_executed, false);
+  assert.equal(created.amount_cents, 2500);
+  assert.equal(await orderTotal(), 1);
+  const open = await call(env, '/api/app/artisan/artifacts/sandbox-orders/open?status=SANDBOX_PREPARED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'SANDBOX_PREPARED');
+  assert.equal(open.payload.items[0].live_charge_executed, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].catalog_published, false);
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.live_charge_executed, false);
+  assert.equal(open.payload.payment_executed, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.sandbox_order_id), false);
+  assert.equal(hidden.includes(created.order_ref), false);
+  assert.equal(hidden.includes(publication.publication_id), false);
+  assert.equal(hidden.includes(artifact.artifact_id), false);
+  assert.equal(hidden.includes('artisan-sord-'), false);
+  assert.equal(hidden.includes('artisan-pub-'), false);
+  assert.equal(hidden.includes('NYA-ART-'), false);
+  assert.equal(hidden.includes('2500'), false);
+  assert.equal(hidden.includes('Sandbox practice panel'), false);
+  const stored = await env.DB.prepare(
+    'SELECT publication_id, order_ref, status, amount_cents, live_charge_executed FROM artisan_catalog_sandbox_orders WHERE id=?'
+  ).bind(created.sandbox_order_id).first();
+  assert.equal(stored.publication_id, publication.publication_id);
+  assert.equal(stored.order_ref, created.order_ref);
+  assert.equal(stored.status, 'SANDBOX_PREPARED');
+  assert.equal(Number(stored.amount_cents), 2500);
+  assert.equal(Number(stored.live_charge_executed), 0);
+  const complete = await call(env, '/api/app/artisan/artifacts/sandbox-orders/open?status=SANDBOX_COMPLETE', {token: ownerToken});
+  assert.equal(complete.response.status, 200);
+  assert.equal(complete.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/sandbox-orders/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/sandbox-orders/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/sandbox-orders/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/artisan/artifacts/sandbox-orders/open?payment_executed=true', {token: ownerToken})).response.status, 400);
 });

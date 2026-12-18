@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Sandbox order open list | Sandbox order open list | LOCAL_TESTED |
 | Recording preview open list | Recording preview open list | LOCAL_TESTED |
 | Charity gift preview open list | Charity gift preview open list | LOCAL_TESTED |
 | Volunteer review open list | Volunteer review open list | LOCAL_TESTED |

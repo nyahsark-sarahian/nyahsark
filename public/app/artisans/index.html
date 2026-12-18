@@ -1320,6 +1320,19 @@
       <h2>Employment agreement command</h2>
       <p id="agreement-command-read-copy" data-surface-copy>No employment agreement command is open. Live payroll stays off.</p>
     </section>
+    <form id="sandbox-order-open-read-form" class="panel">
+      <h2>List visible sandbox orders</h2>
+      <p>Owner only. Lists stored sandbox order bridges. The amount, the order reference, and the publication stay hidden. Live charge stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="SANDBOX_PREPARED">Prepared</option>
+          <option value="SANDBOX_COMPLETE">Complete</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List sandbox orders</button>
+      <p id="sandbox-order-open-status" role="status"></p>
+    </form>
     <form id="publication-open-read-form" class="panel">
       <h2>List visible catalog drafts</h2>
       <p>Owner only. Lists stored catalog drafts. The title and the artifact stay hidden. Nothing is published. Payments stay off.</p>

@@ -1591,6 +1591,27 @@ document.getElementById('support-message-command-read-form')?.addEventListener('
   }
 });
 
+document.getElementById('sandbox-order-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const orderStatus = document.getElementById('sandbox-order-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.namedItem('status').value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/artisan/artifacts/sandbox-orders/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (orderStatus) {
+      orderStatus.textContent = response.ok
+        ? 'Stored sandbox orders listed. The amount and the publication stay hidden. Live charge stays off.'
+        : (payload?.error || 'Stored sandbox orders could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('publication-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

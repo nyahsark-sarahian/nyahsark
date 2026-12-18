@@ -202,6 +202,9 @@ function rejectInviteIdentity(row, groupId, inviteId) {
   if (match?.group_id && match.group_id !== groupId) {
     throw new Error('Rosary app refused a live reminder channel.');
   }
+  if (match?.group_id != null && match.group_id !== groupId) {
+    throw new Error('Rosary app refused a live reminder channel.');
+  }
   return row;
 }
 

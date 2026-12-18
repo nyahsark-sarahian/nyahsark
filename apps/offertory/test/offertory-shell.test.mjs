@@ -80550,6 +80550,123 @@ test('Offertory preference home reload keeps the account subject when the accoun
   assert.equal(reads, 1);
 });
 
+function preferenceHomeClient({save = {}, home = {}, reads}) {
+  return {
+    async getParish() {
+      return {parish_id: 'parish-aaaaaaaa', public_slug: 'local-sandbox-parish', giving_eligible: false};
+    },
+    async setHomeParish() {
+      return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false};
+    },
+    async savePreferences() {
+      return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', notification_channel: 'IN_APP', anonymity: true, dual_approval_required: true, canonical_registration: false, grants_staff_access: false, charged: false, live_email: false, ...save};
+    },
+    async getPreferences() {
+      return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', notification_channel: 'IN_APP', anonymity: true, dual_approval_required: true, charged: false, live_email: false};
+    },
+    async getHomeParish() {
+      reads.count += 1;
+      return {home_parish_id: 'parish-aaaaaaaa', privacy_visibility: 'PRIVATE', canonical_registration: false, grants_staff_access: false, charged: false, live_email: false, ...home};
+    }
+  };
+}
+
+test('Offertory preference home reload refuses an empty parish slug', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: preferenceHomeClient({save: {parish_slug: 'local-sandbox-parish'}, home: {parish_slug: ''}, reads})
+  });
+  await shell.openParish('local-sandbox-parish');
+  const saved = shell.savePreferences();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory preference home reload keeps the parish slug when the parish slug is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: preferenceHomeClient({save: {parish_slug: 'local-sandbox-parish'}, reads})
+  });
+  await shell.openParish('local-sandbox-parish');
+  const done = await shell.savePreferences();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Privacy stays PRIVATE/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory preference home reload refuses an empty parish name', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: preferenceHomeClient({save: {parish_name: 'Local Sandbox Parish'}, home: {parish_name: ''}, reads})
+  });
+  await shell.openParish('local-sandbox-parish');
+  const saved = shell.savePreferences();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory preference home reload keeps the parish name when the parish name is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: preferenceHomeClient({save: {parish_name: 'Local Sandbox Parish'}, reads})
+  });
+  await shell.openParish('local-sandbox-parish');
+  const done = await shell.savePreferences();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Privacy stays PRIVATE/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory preference home reload refuses an empty directory status', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: preferenceHomeClient({save: {directory_status: 'DIRECTORY_VERIFIED'}, home: {directory_status: ''}, reads})
+  });
+  await shell.openParish('local-sandbox-parish');
+  const saved = shell.savePreferences();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await saved;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /canonical registration/i);
+  assert.equal(reads.count, 1);
+});
+
+test('Offertory preference home reload keeps the directory status when the directory status is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  const reads = {count: 0};
+  const shell = createOffertoryShell({
+    session,
+    client: preferenceHomeClient({save: {directory_status: 'DIRECTORY_VERIFIED'}, reads})
+  });
+  await shell.openParish('local-sandbox-parish');
+  const done = await shell.savePreferences();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Privacy stays PRIVATE/i);
+  assert.equal(reads.count, 1);
+});
+
 test('Offertory preference home reload refuses an empty parish', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

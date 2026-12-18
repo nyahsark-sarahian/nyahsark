@@ -642,6 +642,15 @@ export function createRosaryShell({session, client} = {}) {
         if ((created.status && created.status !== 'ACTIVE') || (created.faith_scope && created.faith_scope !== 'CATHOLIC') || (created.preferred_language && created.preferred_language !== 'en')) {
           throw new Error('Rosary app refused a hardware lighting claim.');
         }
+        if (created.status != null && created.status !== 'ACTIVE') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (created.faith_scope != null && created.faith_scope !== 'CATHOLIC') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
+        if (created.preferred_language != null && created.preferred_language !== 'en') {
+          throw new Error('Rosary app refused a hardware lighting claim.');
+        }
         const sentName = String(displayName || '').trim().replace(/\s+/g, ' ');
         if (sentName && created.display_name && created.display_name !== sentName) {
           throw new Error('Rosary app refused a hardware lighting claim.');

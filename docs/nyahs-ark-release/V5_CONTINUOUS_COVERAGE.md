@@ -494,6 +494,7 @@
 | Facilities meter command read | Facilities meter command read | LOCAL_TESTED |
 | Facilities reading command read | Facilities reading command read | LOCAL_TESTED |
 | Manuscript work command read | Manuscript work command read | LOCAL_TESTED |
+| Parish notice open list | Parish notice open list | LOCAL_TESTED |
 | Reminder job open list | Reminder job open list | LOCAL_TESTED |
 | Rosary capability open list | Rosary capability open list | LOCAL_TESTED |
 | Sandbox order open list | Sandbox order open list | LOCAL_TESTED |

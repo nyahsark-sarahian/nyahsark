@@ -46,6 +46,8 @@ import {createArtisanArtifact} from '../src/artisan-catalog-bridge-service.js';
 import {createArtisanCatalogPublication} from '../src/artisan-catalog-bridge-service.js';
 import {advanceArtisanCatalogPublication, clearArtisanArtifactRights, createArtisanSandboxOrder} from '../src/artisan-catalog-bridge-service.js';
 import {createParishServiceCategory} from '../src/parish-assistance-category-service.js';
+import {createParishAssistanceRequest} from '../src/parish-assistance-request-service.js';
+import {recordParishNotificationDelivery} from '../src/parish-assistance-notification-service.js';
 import {createOffertoryParish} from '../src/offertory-parish-service.js';
 import {recordTravelVisit} from '../src/offertory-travel-service.js';
 import {createOffertoryDonationIntent, createOffertoryFund} from '../src/offertory-donation-intent-service.js';
@@ -57201,4 +57203,105 @@ test('recorded reminder job is listed after the job', async () => {
   assert.equal((await call(env, '/api/app/rosary/reminders/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/rosary/reminders/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/rosary/reminders/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded parish notice is listed after the notice', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'notice-buyer', role: 'BUYER', prefix: 'notice-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const noticeTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM parish_notification_deliveries'
+  ).first())?.n || 0);
+  assert.equal(await noticeTotal(), 0);
+  const empty = await call(env, '/api/app/parish-assistance/notifications/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/parish-assistance/notifications/open', {token: buyer.token})).response.status, 403);
+  const category = await createParishServiceCategory(env.DB, {
+    requestId: 'notice-open-cat1',
+    publicCode: 'notice-visit',
+    displayName: 'Notice parish category',
+    sortOrder: 1
+  }, ownerActor);
+  const ownerRequest = await createParishAssistanceRequest(env.DB, {
+    requestId: 'notice-open-req1',
+    categoryId: category.category_id,
+    summary: 'Owner notice request',
+    forSelf: true
+  }, ownerActor);
+  const created = await recordParishNotificationDelivery(env.DB, {
+    requestId: 'notice-open-http1',
+    assistanceRequestId: ownerRequest.request_id,
+    recipientSubject: ownerSubject,
+    channel: 'IN_APP',
+    templateCode: 'REQUEST_CONFIRMATION',
+    safeCopy: 'Owner notice copy'
+  }, ownerActor);
+  const buyerRequest = await createParishAssistanceRequest(env.DB, {
+    requestId: 'notice-open-req2',
+    categoryId: category.category_id,
+    summary: 'Buyer notice request',
+    forSelf: true
+  }, buyerActor);
+  const buyerNotice = await recordParishNotificationDelivery(env.DB, {
+    requestId: 'notice-open-buyer1',
+    assistanceRequestId: buyerRequest.request_id,
+    recipientSubject: buyerSubject,
+    channel: 'IN_APP',
+    templateCode: 'STATUS_UPDATE',
+    safeCopy: 'Buyer notice copy'
+  }, buyerActor);
+  assert.equal(created.delivery_state, 'RECORDED');
+  assert.equal(created.channel, 'IN_APP');
+  assert.equal(await noticeTotal(), 2);
+  const open = await call(env, '/api/app/parish-assistance/notifications/open?status=RECORDED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'RECORDED');
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.delivery_id), false);
+  assert.equal(hidden.includes(buyerNotice.delivery_id), false);
+  assert.equal(hidden.includes(ownerRequest.request_id), false);
+  assert.equal(hidden.includes(buyerRequest.request_id), false);
+  assert.equal(hidden.includes('parish-ntf-'), false);
+  assert.equal(hidden.includes('parish-req-'), false);
+  assert.equal(hidden.includes(ownerSubject), false);
+  assert.equal(hidden.includes(buyerSubject), false);
+  assert.equal(hidden.includes('Owner notice copy'), false);
+  assert.equal(hidden.includes('Buyer notice copy'), false);
+  assert.equal(hidden.includes('IN_APP'), false);
+  assert.equal(hidden.includes('REQUEST_CONFIRMATION'), false);
+  const stored = await env.DB.prepare(
+    'SELECT request_id, recipient_subject, channel, safe_copy, delivery_state FROM parish_notification_deliveries WHERE id=?'
+  ).bind(created.delivery_id).first();
+  assert.equal(stored.request_id, ownerRequest.request_id);
+  assert.equal(stored.recipient_subject, ownerSubject);
+  assert.equal(stored.channel, 'IN_APP');
+  assert.equal(stored.safe_copy, 'Owner notice copy');
+  assert.equal(stored.delivery_state, 'RECORDED');
+  const queued = await call(env, '/api/app/parish-assistance/notifications/open?status=QUEUED', {token: ownerToken});
+  assert.equal(queued.response.status, 200);
+  assert.equal(queued.payload.items.length, 0);
+  const failed = await call(env, '/api/app/parish-assistance/notifications/open?status=FAILED', {token: ownerToken});
+  assert.equal(failed.response.status, 200);
+  assert.equal(failed.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/parish-assistance/notifications/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/notifications/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/parish-assistance/notifications/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/parish-assistance/notifications/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

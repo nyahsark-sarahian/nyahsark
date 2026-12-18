@@ -164,3 +164,30 @@ export async function listParishNotificationDeliveries(database, assistanceReque
     }))
   };
 }
+
+export async function listParishNotificationDeliveriesForOwner(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Parish notifications are temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT id,request_id,recipient_subject,channel,template_code,safe_copy,delivery_state
+     FROM parish_notification_deliveries
+     WHERE recipient_subject=?
+     ORDER BY created_at DESC,id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    live_email_sent: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      delivery_id: row.id,
+      request_id: row.request_id,
+      recipient_subject: row.recipient_subject,
+      channel: row.channel,
+      template_code: row.template_code,
+      safe_copy: row.safe_copy,
+      delivery_state: row.delivery_state,
+      live_email_sent: false
+    }))
+  };
+}

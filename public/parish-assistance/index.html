@@ -46,6 +46,20 @@
       <button class="button" type="submit">List service categories</button>
       <p id="category-open-status" role="status"></p>
     </form>
+    <form id="notification-open-read-form" class="panel">
+      <h2>List visible parish notices</h2>
+      <p>Owner only. Lists in-app notices recorded for this account. The notice text and the request stay hidden. Live email stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="RECORDED">Recorded</option>
+          <option value="QUEUED">Queued</option>
+          <option value="FAILED">Failed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List parish notices</button>
+      <p id="notification-open-status" role="status"></p>
+    </form>
     <form id="delegation-open-read-form" class="panel">
       <h2>List visible assistance delegations</h2>
       <p>Owner only. Lists this account's stored delegations. The people, the subject, and the clock stay hidden. Family authority stays off. Live routing stays off. Payments stay off.</p>

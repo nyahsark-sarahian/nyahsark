@@ -21,6 +21,27 @@ document.getElementById('category-open-read-form')?.addEventListener('submit', a
   }
 });
 
+document.getElementById('notification-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const noticeStatus = document.getElementById('notification-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/parish-assistance/notifications/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (noticeStatus) {
+      noticeStatus.textContent = response.ok
+        ? 'Stored parish notices listed. The notice text stays hidden. Live email stays off.'
+        : (payload?.error || 'Stored parish notices could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('delegation-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

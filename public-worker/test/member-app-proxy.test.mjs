@@ -1987,6 +1987,7 @@ test('member app HTML exposes empty, loading, error, and success states', () => 
   assert.match(archive, /archive-segment-recorded-read-form/);
   assert.match(archive, /segment-command-read-form/);
   assert.match(archive, /verify-command-read-form/);
+  assert.match(archive, /inconsistency-open-read-form/);
   assert.match(archive, /inconsistency-command-read-form/);
   assert.match(archive, /classify-command-read-form/);
   assert.match(archive, /\/api\/app\/archive-verification\/archive/);
@@ -8945,6 +8946,11 @@ test('member listing, folder, and submission searches fail closed except exact T
   assert.equal(archiveInconsistencies.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/inconsistencies');
   assert.equal(new URL(observed.url).search, '');
+  const eavInconsistencyOpen = await proxyPublicRequest(request('/api/app/archive-verification/inconsistencies/open?status=CANDIDATE'), env);
+  assert.equal(eavInconsistencyOpen.status, 200);
+  assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/inconsistencies/open');
+  assert.equal(new URL(observed.url).search, '?status=CANDIDATE');
+  assert.equal((await proxyPublicRequest(request('/api/app/archive-verification/inconsistencies/open?status=CANDIDATE&foo=1'), env)).status, 404);
   const eavInconsistencyCommand = await proxyPublicRequest(request('/api/app/archive-verification/inconsistencies/command?request_id=http-eav-inc-000000001'), env);
   assert.equal(eavInconsistencyCommand.status, 200);
   assert.equal(new URL(observed.url).pathname, '/api/app/archive-verification/inconsistencies/command');

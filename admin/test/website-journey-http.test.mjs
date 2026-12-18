@@ -35416,6 +35416,21 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(await env.DB.prepare(
     'SELECT request_id FROM ecclesiastical_archive_verification_commands WHERE request_id=?'
   ).bind('http-eav-inc-000000005').first(), null);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/open', {token: buyer.token})).response.status, 403);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/open?storefront=hebrew', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/open?status=OPEN', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/open?status=CANDIDATE&status=CLASSIFIED', {token: ownerToken})).response.status, 404);
+  const emptyEavInconsistencyOpen = await call(env, '/api/app/archive-verification/inconsistencies/open', {token: ownerToken});
+  assert.equal(emptyEavInconsistencyOpen.response.status, 200);
+  assert.equal(emptyEavInconsistencyOpen.payload.items.length, 0);
+  assert.equal(emptyEavInconsistencyOpen.payload.identity_verification.enabled, false);
+  assert.equal(emptyEavInconsistencyOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(emptyEavInconsistencyOpen.payload.faith_inferred, false);
+  assert.equal(emptyEavInconsistencyOpen.payload.live_email_sent, false);
+  assert.equal(emptyEavInconsistencyOpen.payload.payment_executed, false);
+  assert.equal(emptyEavInconsistencyOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const archiveInconsistencyHttp = await call(env, '/api/app/archive-verification/inconsistencies', {
     method: 'POST',
     token: ownerToken,
@@ -35524,6 +35539,24 @@ test('FamilyTies accept, artisan workspace, and vault objects use signed-in pers
   assert.equal(publicEavInconsistencyItem.status, 'CANDIDATE');
   assert.equal(publicEavInconsistencyItem.presented_as_fact, false);
   assert.equal('uncertainty_note' in publicEavInconsistencyItem, false);
+  const eavInconsistencyOpen = await call(env, '/api/app/archive-verification/inconsistencies/open?status=CANDIDATE', {token: ownerToken});
+  assert.equal(eavInconsistencyOpen.response.status, 200);
+  assert.equal(eavInconsistencyOpen.payload.items.length, 1);
+  assert.equal(eavInconsistencyOpen.payload.items.every((item) => item.status === 'CANDIDATE' && item.presented_as_fact === false && item.kyc_live === false && item.emergency_dispatch === false && item.live_email === false && item.autonomous_theology === false && item.live_payment === false), true);
+  assert.equal(JSON.stringify(eavInconsistencyOpen.payload).includes('Copy date is uncertain.'), false);
+  assert.equal(JSON.stringify(eavInconsistencyOpen.payload).includes('eav-inc-'), false);
+  assert.equal(JSON.stringify(eavInconsistencyOpen.payload).includes('eav-doc-'), false);
+  assert.equal(JSON.stringify(eavInconsistencyOpen.payload).includes('eav-ast-'), false);
+  assert.equal(JSON.stringify(eavInconsistencyOpen.payload).includes('The charter names one donor.'), false);
+  assert.equal((await call(env, '/api/app/archive-verification/inconsistencies/open?status=CLASSIFIED', {token: ownerToken})).payload.items.length, 0);
+  const ownerEavInconsistencyList = await call(env, '/api/app/archive-verification/inconsistencies', {token: ownerToken});
+  assert.equal(JSON.stringify(ownerEavInconsistencyList.payload).includes('eav-inc-'), true);
+  assert.equal(eavInconsistencyOpen.payload.identity_verification.enabled, false);
+  assert.equal(eavInconsistencyOpen.payload.identity_verification.status, 'DISABLED');
+  assert.equal(eavInconsistencyOpen.payload.faith_inferred, false);
+  assert.equal(eavInconsistencyOpen.payload.live_email_sent, false);
+  assert.equal(eavInconsistencyOpen.payload.payment_executed, false);
+  assert.equal(eavInconsistencyOpen.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
   const verifyCommandAfterInconsistencyRead = await call(env, '/api/app/archive-verification/verify/command?request_id=http-eav-rev-000000001', {token: ownerToken});
   assert.equal(verifyCommandAfterInconsistencyRead.response.status, 200);
   assert.equal(verifyCommandAfterInconsistencyRead.payload.action, 'VERIFY_SEGMENT');

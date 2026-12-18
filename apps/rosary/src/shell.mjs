@@ -1148,7 +1148,13 @@ export function createRosaryShell({session, client} = {}) {
         if (saved?.preference_id && reminders?.preference_id && reminders.preference_id !== saved.preference_id) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
+        if (saved?.preference_id != null && reminders?.preference_id != null && reminders.preference_id !== saved.preference_id) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
         if (saved?.account_id && reminders?.account_id && reminders.account_id !== saved.account_id) {
+          throw new Error('Rosary app refused a live reminder channel.');
+        }
+        if (saved.account_id != null && reminders?.account_id != null && reminders.account_id !== saved.account_id) {
           throw new Error('Rosary app refused a live reminder channel.');
         }
         if (saved?.content_version != null && reminders?.content_version != null && Number(reminders.content_version) !== Number(saved.content_version)) {

@@ -974,6 +974,216 @@ test('recorded parish assistance request is read after the request POST', async 
   assert.equal(categoryRow?.status, 'ACTIVE');
 });
 
+test('recorded benefits resource is read after the benefits POST', async () => {
+  const {env} = await fixture();
+  const resourceTotal = async () => Number((await env.DB.prepare(
+    `SELECT COUNT(*) AS n FROM artisan_benefits_resources`
+  ).first())?.n || 0);
+  const resourceBody = (requestId, extra = {}) => ({
+    request_id: requestId,
+    title: 'Sandbox benefits title',
+    jurisdiction_label: 'Sandbox jurisdiction',
+    source_label: 'Sandbox source',
+    source_date_utc: '2026-12-17',
+    summary: 'Sandbox benefits summary',
+    counselor_referral_label: 'Sandbox counselor',
+    ...extra
+  });
+  const boot = await call(env, '/api/app/bootstrap', {
+    method: 'POST',
+    bootstrap: BOOTSTRAP,
+    body: {request_id: 'aben-boot-001', handle: 'aben-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(boot.response.status, 201);
+  const login = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'aben-login-01', handle: 'aben-owner', password: 'CorrectHorseBattery-1'}
+  });
+  assert.equal(login.response.status, 201);
+  const changed = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {
+      request_id: 'aben-pw-000001',
+      current_password: 'CorrectHorseBattery-1',
+      next_password: 'CorrectHorseBattery-9'
+    }
+  });
+  assert.equal(changed.response.status, 200);
+  const query = await call(env, '/api/app/artisan/benefits?foo=1', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-qry-0001')
+  });
+  assert.equal(query.response.status, 404);
+  assert.equal(await resourceTotal(), 0);
+  const shortRequest = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('short')
+  });
+  assert.equal(shortRequest.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const emptyTitle = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-ttl-0001', {title: '   '})
+  });
+  assert.equal(emptyTitle.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const emptySummary = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-sum-0001', {summary: '   '})
+  });
+  assert.equal(emptySummary.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const badDate = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-dat-0001', {source_date_utc: 'December'})
+  });
+  assert.equal(badDate.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const certainty = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-cer-0001', {certainty_claim: true})
+  });
+  assert.equal(certainty.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const liveEmail = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-eml-0001', {live_email_sent: true})
+  });
+  assert.equal(liveEmail.response.status, 400);
+  assert.equal(await resourceTotal(), 0);
+  const hebrew = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-heb-0001', {storefront_key: 'HEBREW_JEWISH'})
+  });
+  assert.equal(hebrew.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const yiddish = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-yid-0001', {storefront_key: 'yiddish'})
+  });
+  assert.equal(yiddish.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const buyer = await call(env, '/api/app/members', {
+    method: 'POST',
+    token: login.payload.token,
+    body: {request_id: 'aben-buyer-01', handle: 'aben-buyer', password: 'TemporaryPass-12', role: 'BUYER'}
+  });
+  assert.equal(buyer.response.status, 201);
+  const buyerLogin = await call(env, '/api/app/session', {
+    method: 'POST',
+    body: {request_id: 'aben-blogin01', handle: 'aben-buyer', password: 'TemporaryPass-12'}
+  });
+  assert.equal(buyerLogin.response.status, 201);
+  const buyerChanged = await call(env, '/api/app/password-change', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: {
+      request_id: 'aben-bpw-0001',
+      current_password: 'TemporaryPass-12',
+      next_password: 'TemporaryPass-19'
+    }
+  });
+  assert.equal(buyerChanged.response.status, 200);
+  const buyerPost = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: buyerLogin.payload.token,
+    body: resourceBody('aben-buyer-02')
+  });
+  assert.equal(buyerPost.response.status, 403);
+  assert.equal(await resourceTotal(), 0);
+  const created = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-art-http1')
+  });
+  assert.equal(created.response.status, 201);
+  assert.equal(created.payload.source_date_utc, '2026-12-17');
+  assert.equal(created.payload.certainty_claim, false);
+  assert.equal(created.payload.live_email_sent, false);
+  assert.equal(await resourceTotal(), 1);
+  const replay = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-art-http1')
+  });
+  assert.equal(replay.response.status, 200);
+  assert.equal(await resourceTotal(), 1);
+  const changedTitle = await call(env, '/api/app/artisan/benefits', {
+    method: 'POST',
+    token: login.payload.token,
+    body: resourceBody('aben-art-http1', {title: 'Changed benefits title'})
+  });
+  assert.equal(changedTitle.response.status, 409);
+  assert.equal(await resourceTotal(), 1);
+  const buyerRead = await call(env, '/api/app/artisan/benefits/recorded?request_id=aben-art-http1', {
+    token: buyerLogin.payload.token
+  });
+  assert.equal(buyerRead.response.status, 403);
+  const absent = await call(env, '/api/app/artisan/benefits/recorded?request_id=aben-absent1', {
+    token: login.payload.token
+  });
+  assert.equal(absent.response.status, 404);
+  const extra = await call(env, '/api/app/artisan/benefits/recorded?request_id=aben-art-http1&foo=1', {
+    token: login.payload.token
+  });
+  assert.equal(extra.response.status, 404);
+  const referralRead = await call(env, '/api/app/artisan/benefits/referrals/recorded?request_id=aben-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(referralRead.response.status, 404);
+  const read = await call(env, '/api/app/artisan/benefits/recorded?request_id=aben-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal(read.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  assert.equal(read.payload.status, 'PUBLISHED');
+  assert.equal(read.payload.source_date_utc, '2026-12-17');
+  assert.equal(read.payload.certainty_claim, false);
+  assert.equal(read.payload.catalog_published, false);
+  assert.equal(read.payload.payment_executed, false);
+  assert.equal(read.payload.faith_scope, 'CATHOLIC');
+  const hidden = JSON.stringify(read.payload);
+  assert.equal(hidden.includes('artisan-ben-'), false);
+  assert.equal(hidden.includes('Sandbox benefits title'), false);
+  assert.equal(hidden.includes('Sandbox benefits summary'), false);
+  assert.equal(hidden.includes('Sandbox counselor'), false);
+  const command = await call(env, '/api/app/artisan/benefits?request_id=aben-art-http1', {
+    token: login.payload.token
+  });
+  assert.equal(command.response.status, 200);
+  assert.equal(command.payload.status, 'PUBLISHED');
+  assert.equal(command.payload.source_date_utc, '2026-12-17');
+  assert.equal(command.payload.certainty_claim, false);
+  const stored = await env.DB.prepare(
+    `SELECT result_json FROM artisan_support_surface_commands WHERE request_id=? AND action='PUBLISH_BENEFITS_RESOURCE'`
+  ).bind('aben-art-http1').first();
+  const storedResult = JSON.parse(stored.result_json);
+  assert.equal(storedResult.status, 'PUBLISHED');
+  assert.equal(storedResult.faith_scope, 'CATHOLIC');
+  assert.equal(storedResult.certainty_claim, false);
+  assert.equal(storedResult.title, 'Sandbox benefits title');
+  assert.equal(storedResult.source_date_utc, '2026-12-17');
+  const storedResource = await env.DB.prepare(
+    `SELECT status, faith_scope, title, summary, source_date_utc, certainty_claim FROM artisan_benefits_resources WHERE id=?`
+  ).bind(created.payload.resource_id).first();
+  assert.equal(storedResource?.status, 'PUBLISHED');
+  assert.equal(storedResource?.faith_scope, 'CATHOLIC');
+  assert.equal(storedResource?.title, 'Sandbox benefits title');
+  assert.equal(storedResource?.summary, 'Sandbox benefits summary');
+  assert.equal(storedResource?.source_date_utc, '2026-12-17');
+  assert.equal(Number(storedResource?.certainty_claim), 0);
+});
+
 test('recorded archive permission request is read after the permission POST', async () => {
   const {env} = await fixture();
   const permissionTotal = async () => Number((await env.DB.prepare(

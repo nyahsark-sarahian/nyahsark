@@ -940,6 +940,27 @@ async function openReferral(referralId) {
   );
 }
 
+document.getElementById('benefits-recorded-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const recordedRequestId = form.elements.namedItem('request_id').value.trim();
+    const {response, payload} = await authorizedJson(`/api/app/artisan/benefits/recorded?request_id=${encodeURIComponent(recordedRequestId)}`);
+    if (!requireSession(response, payload)) return;
+    paintSurface(
+      document.getElementById('benefits-list'),
+      response.ok ? 'ready' : 'error',
+      response.ok
+        ? 'Stored benefits resource read. The title and the summary stay hidden. Certainty claims stay off. Payments stay off.'
+        : (payload?.error || 'The stored benefits resource could not be read.')
+    );
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('benefits-command-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

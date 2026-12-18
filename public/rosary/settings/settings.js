@@ -1,5 +1,26 @@
 import {authorizedJson, requireSession} from '../../app/journey.js';
 
+document.getElementById('rosary-reminder-open-read-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('button[type="submit"]');
+  const reminderStatus = document.getElementById('rosary-reminder-open-status');
+  button.disabled = true;
+  try {
+    const selected = form.elements.status.value;
+    const query = selected ? `?status=${encodeURIComponent(selected)}` : '';
+    const {response, payload} = await authorizedJson(`/api/app/rosary/reminders/open${query}`);
+    if (!requireSession(response, payload)) return;
+    if (reminderStatus) {
+      reminderStatus.textContent = response.ok
+        ? 'Stored reminder jobs listed. The channel and the time stay hidden. Live email stays off.'
+        : (payload?.error || 'Stored reminder jobs could not be listed.');
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById('rosary-capability-open-read-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;

@@ -25,6 +25,8 @@ import {grantArtisanVideoAccess} from '../src/artisan-video-progress-service.js'
 import {createParishAssistanceDelegation} from '../src/parish-assistance-taxonomy-intake-service.js';
 import {createRosaryAccount} from '../src/rosary-account-service.js';
 import {createRosarySupportedCapability} from '../src/rosary-device-service.js';
+import {upsertRosaryReminderPreferences} from '../src/rosary-reminder-service.js';
+import {enqueueRosaryReminderDelivery} from '../src/rosary-reminder-delivery-service.js';
 import {registerRosaryOrganization} from '../src/rosary-organization-role-service.js';
 import {grantRosaryOrganizationRole} from '../src/rosary-organization-role-service.js';
 import {recordHealthSnapshot} from '../src/storefront-privacy-health-service.js';
@@ -57089,4 +57091,114 @@ test('recorded Rosary capability is listed after the capability', async () => {
   assert.equal((await call(env, '/api/app/rosary/capabilities/open?photo=1', {token: ownerToken})).response.status, 400);
   assert.equal((await call(env, '/api/app/rosary/capabilities/open?foo=1', {token: ownerToken})).response.status, 404);
   assert.equal((await call(env, '/api/app/rosary/capabilities/open?payment_executed=true', {token: ownerToken})).response.status, 400);
+});
+
+test('recorded reminder job is listed after the job', async () => {
+  const {env} = await fixture();
+  const ownerToken = await readyOwner(env);
+  const buyer = await readyMember(env, ownerToken, {handle: 'reminder-buyer', role: 'BUYER', prefix: 'reminder-open'});
+  const ownerSubject = (await call(env, '/api/app/session', {token: ownerToken})).payload.account_subject;
+  const buyerSubject = (await call(env, '/api/app/session', {token: buyer.token})).payload.account_subject;
+  const ownerActor = {subject: ownerSubject, ownerSubject};
+  const buyerActor = {subject: buyerSubject, ownerSubject: buyerSubject};
+  const jobTotal = async () => Number((await env.DB.prepare(
+    'SELECT COUNT(*) AS n FROM rosary_reminder_delivery_jobs'
+  ).first())?.n || 0);
+  assert.equal(await jobTotal(), 0);
+  const empty = await call(env, '/api/app/rosary/reminders/open', {token: ownerToken});
+  assert.equal(empty.response.status, 200);
+  assert.equal(empty.payload.items.length, 0);
+  assert.equal(empty.payload.live_email_sent, false);
+  assert.equal(empty.payload.live_push_sent, false);
+  assert.equal(empty.payload.payment_executed, false);
+  assert.equal((await call(env, '/api/app/rosary/reminders/open', {token: buyer.token})).response.status, 403);
+  const ownerAccount = await createRosaryAccount(env.DB, {
+    requestId: 'reminder-open-acct1',
+    displayName: 'Owner reminder shelf'
+  }, ownerActor);
+  const ownerPreference = await upsertRosaryReminderPreferences(env.DB, {
+    requestId: 'reminder-open-pref1',
+    accountId: ownerAccount.account_id,
+    enabled: true,
+    cadence: 'DAILY',
+    localHour: 9,
+    channel: 'PUSH',
+    timezone: 'America/New_York'
+  }, ownerActor);
+  const created = await enqueueRosaryReminderDelivery(env.DB, {
+    requestId: 'reminder-open-http1',
+    preferenceId: ownerPreference.preference_id,
+    scheduledFor: 1700000000,
+    localHour: 9
+  }, ownerActor);
+  const buyerAccount = await createRosaryAccount(env.DB, {
+    requestId: 'reminder-open-acct2',
+    displayName: 'Buyer reminder shelf'
+  }, buyerActor);
+  const buyerPreference = await upsertRosaryReminderPreferences(env.DB, {
+    requestId: 'reminder-open-pref2',
+    accountId: buyerAccount.account_id,
+    enabled: true,
+    cadence: 'DAILY',
+    localHour: 10,
+    channel: 'PUSH',
+    timezone: 'America/New_York'
+  }, buyerActor);
+  const buyerJob = await enqueueRosaryReminderDelivery(env.DB, {
+    requestId: 'reminder-open-buyer1',
+    preferenceId: buyerPreference.preference_id,
+    scheduledFor: 1700003600,
+    localHour: 10
+  }, buyerActor);
+  assert.equal(created.status, 'QUEUED');
+  assert.equal(created.live_email_sent, false);
+  assert.equal(created.live_push_sent, false);
+  assert.equal(await jobTotal(), 2);
+  const open = await call(env, '/api/app/rosary/reminders/open?status=QUEUED', {token: ownerToken});
+  assert.equal(open.response.status, 200);
+  assert.equal(open.payload.items.length, 1);
+  assert.equal(open.payload.items[0].status, 'QUEUED');
+  assert.equal(open.payload.items[0].live_email_sent, false);
+  assert.equal(open.payload.items[0].live_push_sent, false);
+  assert.equal(open.payload.items[0].public, false);
+  assert.equal(open.payload.items[0].file_uploaded, false);
+  assert.equal(open.payload.items[0].payment_executed, false);
+  assert.equal(open.payload.items[0].faith_inferred, false);
+  assert.equal(open.payload.items[0].emergency_dispatch, false);
+  assert.equal(open.payload.live_email_sent, false);
+  assert.equal(open.payload.live_push_sent, false);
+  assert.equal(open.payload.identity_verification.status, 'DISABLED');
+  assert.equal(open.response.headers.get('X-Storefront-Scope'), 'CATHOLIC_CHRISTIAN');
+  const hidden = JSON.stringify(open.payload);
+  assert.equal(hidden.includes(created.job_id), false);
+  assert.equal(hidden.includes(buyerJob.job_id), false);
+  assert.equal(hidden.includes(ownerPreference.preference_id), false);
+  assert.equal(hidden.includes(ownerAccount.account_id), false);
+  assert.equal(hidden.includes(buyerAccount.account_id), false);
+  assert.equal(hidden.includes('rosary-rdj-'), false);
+  assert.equal(hidden.includes('rosary-rem-'), false);
+  assert.equal(hidden.includes('rosary-acct-'), false);
+  assert.equal(hidden.includes('PUSH'), false);
+  assert.equal(hidden.includes('1700000000'), false);
+  assert.equal(hidden.includes('Owner reminder shelf'), false);
+  assert.equal(hidden.includes('Buyer reminder shelf'), false);
+  const stored = await env.DB.prepare(
+    'SELECT preference_id, account_id, channel, status, live_email_sent, live_push_sent FROM rosary_reminder_delivery_jobs WHERE id=?'
+  ).bind(created.job_id).first();
+  assert.equal(stored.preference_id, ownerPreference.preference_id);
+  assert.equal(stored.account_id, ownerAccount.account_id);
+  assert.equal(stored.channel, 'PUSH');
+  assert.equal(stored.status, 'QUEUED');
+  assert.equal(Number(stored.live_email_sent), 0);
+  assert.equal(Number(stored.live_push_sent), 0);
+  const quiet = await call(env, '/api/app/rosary/reminders/open?status=SUPPRESSED_QUIET_HOURS', {token: ownerToken});
+  assert.equal(quiet.response.status, 200);
+  assert.equal(quiet.payload.items.length, 0);
+  const blocked = await call(env, '/api/app/rosary/reminders/open?status=BLOCKED_LIVE', {token: ownerToken});
+  assert.equal(blocked.response.status, 200);
+  assert.equal(blocked.payload.items.length, 0);
+  assert.equal((await call(env, '/api/app/rosary/reminders/open?status=READY', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/reminders/open?photo=1', {token: ownerToken})).response.status, 400);
+  assert.equal((await call(env, '/api/app/rosary/reminders/open?foo=1', {token: ownerToken})).response.status, 404);
+  assert.equal((await call(env, '/api/app/rosary/reminders/open?live_email_sent=true', {token: ownerToken})).response.status, 400);
 });

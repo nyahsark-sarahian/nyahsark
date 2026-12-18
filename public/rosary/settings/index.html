@@ -32,6 +32,21 @@
       <li>Channels: email or push when configured</li>
       <li>Quiet hours optional</li>
     </ul>
+    <form id="rosary-reminder-open-read-form" class="panel">
+      <h2>List visible reminder jobs</h2>
+      <p>Owner only. Lists queued reminder jobs for this account. The channel and the time stay hidden. Live email stays off. Live push stays off.</p>
+      <label>Status
+        <select name="status">
+          <option value="">Any stored status</option>
+          <option value="QUEUED">Queued</option>
+          <option value="SUPPRESSED_QUIET_HOURS">Quiet hours</option>
+          <option value="BLOCKED_LIVE">Blocked</option>
+          <option value="FAILED">Failed</option>
+        </select>
+      </label>
+      <button class="button" type="submit">List reminder jobs</button>
+      <p id="rosary-reminder-open-status" role="status"></p>
+    </form>
     <form id="rosary-capability-open-read-form" class="panel">
       <h2>List visible Rosary capabilities</h2>
       <p>Owner only. Lists stored supported models. The model name stays hidden. No device is registered. Pairing stays off.</p>

@@ -162,3 +162,32 @@ export async function runRosaryReminderDelivery(database, input, actor) {
   ]);
   return {...result, idempotent: false};
 }
+
+export async function listRosaryReminderDeliveryJobs(database, actor) {
+  if (!database?.prepare) throw new HttpError(503, 'Rosary reminder delivery is temporarily unavailable');
+  if (!actor?.subject || actor.subject !== actor.ownerSubject) {
+    throw new HttpError(403, 'Owner authorization required');
+  }
+  const rows = await database.prepare(
+    `SELECT j.id,j.preference_id,j.account_id,j.channel,j.scheduled_for,j.status
+     FROM rosary_reminder_delivery_jobs j
+     JOIN rosary_accounts a ON a.id=j.account_id
+     WHERE a.account_subject=?
+     ORDER BY j.created_at DESC,j.id ASC
+     LIMIT 50`
+  ).bind(actor.subject).all();
+  return {
+    live_email_sent: false,
+    live_push_sent: false,
+    items: (rows?.results ?? rows ?? []).map((row) => ({
+      job_id: row.id,
+      preference_id: row.preference_id,
+      account_id: row.account_id,
+      channel: row.channel,
+      scheduled_for: Number(row.scheduled_for),
+      status: row.status,
+      live_email_sent: false,
+      live_push_sent: false
+    }))
+  };
+}

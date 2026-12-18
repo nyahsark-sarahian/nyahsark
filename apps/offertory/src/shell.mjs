@@ -3133,6 +3133,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (plan.plan_id && changed?.plan_id && changed.plan_id !== plan.plan_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (plan.plan_id != null && changed?.plan_id != null && changed.plan_id !== plan.plan_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (changed?.amount_cents != null && Number(changed.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }

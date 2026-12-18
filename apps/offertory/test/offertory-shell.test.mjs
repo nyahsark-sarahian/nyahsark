@@ -47485,6 +47485,109 @@ test('Offertory plan cancel reload refuses a different action', async () => {
   assert.equal(reads, 1);
 });
 
+test('Offertory first plan amount refuses an empty plan', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          plan_id: '',
+          amount_cents: 2500,
+          status: 'ACTIVE',
+          action: 'CHANGE_AMOUNT',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            status: 'ACTIVE',
+            action: 'CHANGE_AMOUNT',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          status: 'ACTIVE',
+          action: 'CHANGE_AMOUNT',
+          charged: false
+        };
+      }
+    }
+  });
+  await shell.openPlans();
+  shell.setAmountText('25.00');
+  const changed = shell.changeFirstPlanAmount();
+  assert.equal(shell.getView().phase, 'loading');
+  const done = await changed;
+  assert.equal(done.phase, 'error');
+  assert.match(done.error, /charged or emailed/i);
+  assert.equal(reads, 0);
+});
+
+test('Offertory first plan amount keeps the plan when the plan is omitted', async () => {
+  const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
+  session.signIn({displayName: 'Pat Donor'});
+  let reads = 0;
+  const shell = createOffertoryShell({
+    session,
+    client: {
+      async changeRecurringPlan() {
+        return {
+          amount_cents: 2500,
+          status: 'ACTIVE',
+          action: 'CHANGE_AMOUNT',
+          charged: false,
+          payment_attempted: false,
+          scheduled_charge_enabled: false
+        };
+      },
+      async listRecurringPlans() {
+        return {
+          items: [{
+            plan_id: 'plan-aaaaaaaa',
+            amount_cents: 2500,
+            status: 'ACTIVE',
+            action: 'CHANGE_AMOUNT',
+            charged: false,
+            payment_attempted: false,
+            scheduled_charge_enabled: false
+          }]
+        };
+      },
+      async getRecurringPlan() {
+        reads += 1;
+        return {
+          plan_id: 'plan-aaaaaaaa',
+          amount_cents: 2500,
+          status: 'ACTIVE',
+          action: 'CHANGE_AMOUNT',
+          charged: false
+        };
+      }
+    }
+  });
+  await shell.openPlans();
+  shell.setAmountText('25.00');
+  const done = await shell.changeFirstPlanAmount();
+  assert.equal(done.phase, 'success');
+  assert.match(done.status, /Plan amount changed/i);
+  assert.equal(reads, 1);
+});
+
 test('Offertory first plan amount list refuses a different content hash', async () => {
   const session = createLocalSession({appId: 'offertory', storage: memoryStorage()});
   session.signIn({displayName: 'Pat Donor'});

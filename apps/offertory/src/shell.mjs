@@ -3145,6 +3145,9 @@ export function createOffertoryShell({client, session} = {}) {
         if (created.intent_id && selectedIntent?.intent_id && selectedIntent.intent_id !== created.intent_id) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
+        if (created.intent_id != null && selectedIntent?.intent_id != null && selectedIntent.intent_id !== created.intent_id) {
+          throw new Error('Offertory app refused a charged or emailed response');
+        }
         if (selectedIntent?.amount_cents != null && Number(selectedIntent.amount_cents) !== amountCents) {
           throw new Error('Offertory app refused a charged or emailed response');
         }
